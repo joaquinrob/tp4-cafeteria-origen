@@ -17,6 +17,8 @@
     "test:integracion": "vitest run --project integracion",
     "pretest:seguridad": "npm run codegen",
     "test:seguridad": "vitest run --project seguridad",
+    "pretest:todo": "npm run codegen",
+    "test:todo": "vitest run",
     "test:e2e": "playwright test",
     "check:security": "node --import tsx scripts/check-security.ts"
   },
