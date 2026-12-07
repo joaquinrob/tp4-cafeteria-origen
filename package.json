@@ -7,11 +7,15 @@
   "scripts": {
     "start": "node --import tsx src/server.ts",
     "dev": "node --import tsx --watch src/server.ts",
+    "codegen": "graphql-codegen --config codegen.ts",
+    "pretypecheck": "npm run codegen",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run codegen",
     "test": "vitest run --project unit --project resolvers --project integracion",
     "test:unit": "vitest run --project unit",
     "test:resolvers": "vitest run --project resolvers",
     "test:integracion": "vitest run --project integracion",
+    "pretest:seguridad": "npm run codegen",
     "test:seguridad": "vitest run --project seguridad",
     "test:e2e": "playwright test",
     "check:security": "node --import tsx scripts/check-security.ts"

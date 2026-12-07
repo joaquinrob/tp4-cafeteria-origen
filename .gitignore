@@ -5,3 +5,6 @@ uploads/*
 !uploads/.gitkeep
 .DS_Store
 *.zip
+
+# Tipos generados por `npm run codegen`
+src/graphql/generated/
