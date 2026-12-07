@@ -1,4 +1,4 @@
-import { test, before, describe } from 'node:test';
+import { test, beforeAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   agente,
@@ -6,7 +6,7 @@ import {
   login,
   crearUsuarioDePrueba,
   postConToken,
-} from './helpers';
+} from '../apoyo/rest';
 
 /**
  * Tests de autenticación.
@@ -17,7 +17,7 @@ import {
  */
 
 describe('Autenticación', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 

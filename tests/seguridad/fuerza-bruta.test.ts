@@ -14,18 +14,18 @@
  * =============================================================================
  */
 
-import { test, before, after, describe } from 'node:test';
+import { test, beforeAll, afterAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 
-import { app, prepararBase, crearUsuarioDePrueba, limpiarDatosDePrueba } from './helpers';
+import { app, prepararBase, crearUsuarioDePrueba, limpiarDatosDePrueba } from '../apoyo/rest';
 
 describe('Seguridad · Fuerza bruta', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
-  after(async () => {
+  afterAll(async () => {
     // Borra los usuarios de prueba para no dejar basura en la base.
     await limpiarDatosDePrueba();
   });

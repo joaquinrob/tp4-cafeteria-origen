@@ -1,9 +1,9 @@
-import { test, before, describe } from 'node:test';
+import { test, beforeAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
-import { agente, prepararBase, postConToken, productoPorNombre } from './helpers';
+import { agente, prepararBase, postConToken, productoPorNombre } from '../apoyo/rest';
 
 describe('Reportes', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 

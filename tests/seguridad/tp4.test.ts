@@ -26,13 +26,13 @@
  * =============================================================================
  */
 
-import { test, before, after, describe } from 'node:test';
+import { test, beforeAll, afterAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import fs from 'fs';
 import path from 'path';
 
-import * as db from '../src/db';
+import * as db from '../../src/db';
 import {
   app,
   agente,
@@ -43,8 +43,8 @@ import {
   cookieCruda,
   MARCA_PRUEBA,
   limpiarDatosDePrueba,
-} from './helpers';
-import type { Pedido, PedidoItem, ProductoConPrecio } from '../src/tipos';
+} from '../apoyo/rest';
+import type { Pedido, PedidoItem, ProductoConPrecio } from '../../src/tipos';
 
 /** Cuerpo JSON de una petición. */
 type Cuerpo = Record<string, unknown>;
@@ -67,7 +67,7 @@ interface InfoCsrf {
  * hace fallar los tests funcionales de facturación). La batería tiene que
  * dejar la base como la encontró.
  */
-before(async () => {
+beforeAll(async () => {
   await limpiarDatosDePrueba();
 });
 
@@ -160,7 +160,7 @@ function cuerpo(res: request.Response): string {
 /* ============================ 1. SQL INJECTION ============================ */
 
 describe('Seguridad · Inyección SQL', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
@@ -214,7 +214,7 @@ describe('Seguridad · Inyección SQL', () => {
       )}`
     );
 
-    const { rows: usuarios } = await db.query('SELECT username, password FROM usuarios');
+    const { rows: usuarios } = await db.query<{ username: string; password: string }>('SELECT username, password FROM usuarios');
     const texto = cuerpo(res);
     const filtradas = usuarios.filter(
       (u) => u.password && u.password.length >= 6 && texto.includes(u.password)
@@ -245,7 +245,7 @@ describe('Seguridad · Inyección SQL', () => {
 /* ================================ 2. XSS ================================ */
 
 describe('Seguridad · Cross-Site Scripting', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
@@ -271,7 +271,7 @@ describe('Seguridad · Cross-Site Scripting', () => {
   });
 
   test('el cliente NO inserta datos con innerHTML', () => {
-    const dir = path.join(__dirname, '..', 'src', 'public', 'js');
+    const dir = path.join(__dirname, '..', '..', 'src', 'public', 'js');
     const archivos = fs.readdirSync(dir).filter((f) => f.endsWith('.js'));
 
     const conInnerHtml = [];
@@ -295,11 +295,11 @@ describe('Seguridad · Cross-Site Scripting', () => {
 /* =============================== 3. CSRF =============================== */
 
 describe('Seguridad · CSRF', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await limpiarDatosDePrueba();
   });
 
@@ -343,11 +343,11 @@ describe('Seguridad · CSRF', () => {
 /* ========================== 4. VALIDACIÓN ========================== */
 
 describe('Seguridad · Validación de entrada', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
-  after(async () => {
+  afterAll(async () => {
     // Los pedidos y la reseña que crean estos tests se borran: sobre la
     // versión vulnerable quedan con total negativo o `NaN` y romperían la
     // facturación de los tests funcionales.
@@ -461,8 +461,8 @@ describe('Seguridad · Validación de entrada', () => {
       .set('X-CSRF-Token', token);
 
     const posibles = [
-      path.join(__dirname, '..', '..', 'pwned-prueba.html'),
       path.join(__dirname, '..', '..', '..', 'pwned-prueba.html'),
+      path.join(__dirname, '..', '..', '..', '..', 'pwned-prueba.html'),
       path.join(path.sep, 'pwned-prueba.html'),
     ];
     for (const destino of posibles) {
@@ -477,16 +477,16 @@ describe('Seguridad · Validación de entrada', () => {
 /* ====================== 5. AUTENTICACIÓN Y SESIONES ====================== */
 
 describe('Seguridad · Autenticación y sesiones', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await limpiarDatosDePrueba();
   });
 
   test('las contraseñas NO se guardan en texto plano', async () => {
-    const { rows } = await db.query('SELECT username, password FROM usuarios');
+    const { rows } = await db.query<{ username: string; password: string }>('SELECT username, password FROM usuarios');
 
     const enClaro = rows.filter(
       (u) => typeof u.password !== 'string' || !/^\$2[aby]\$\d{2}\$/.test(u.password)
@@ -519,7 +519,7 @@ describe('Seguridad · Autenticación y sesiones', () => {
       assert.ok(/Secure/i.test(cookie), `La cookie de sesión no tiene Secure: ${cookie}`);
     } else {
       const fuente = fs.readFileSync(
-        path.join(__dirname, '..', 'src', 'middleware', 'sesion.ts'),
+        path.join(__dirname, '..', '..', 'src', 'middleware', 'sesion.ts'),
         'utf8'
       );
       assert.ok(
@@ -620,11 +620,11 @@ describe('Seguridad · Autenticación y sesiones', () => {
 /* ====================== 6. INYECCIÓN DE COMANDOS ====================== */
 
 describe('Seguridad · Inyección de comandos', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
-  after(async () => {
+  afterAll(async () => {
     await limpiarDatosDePrueba();
   });
 
@@ -668,7 +668,7 @@ describe('Seguridad · Inyección de comandos', () => {
 /* =================== 7. CONFIGURACIÓN Y EXPOSICIÓN =================== */
 
 describe('Seguridad · Configuración y exposición de información', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 

@@ -14,7 +14,7 @@
  * =============================================================================
  */
 
-import { test, before, after, describe } from 'node:test';
+import { test, beforeAll, afterAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 
@@ -25,14 +25,14 @@ import {
   login,
   crearUsuarioDePrueba,
   limpiarDatosDePrueba,
-} from './helpers';
+} from '../apoyo/rest';
 
 describe('Seguridad · Login', () => {
-  before(async () => {
+  beforeAll(async () => {
     await prepararBase();
   });
 
-  after(async () => {
+  afterAll(async () => {
     // Borra los usuarios de prueba para no dejar basura en la base.
     await limpiarDatosDePrueba();
   });
