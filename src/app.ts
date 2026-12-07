@@ -12,6 +12,7 @@ import reportesRoutes from './routes/reportes.routes';
 import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
 import debugRoutes from './routes/debug.routes';
+import { middlewareGraphql } from './graphql/servidor';
 
 const app = express();
 
@@ -47,7 +48,12 @@ app.use('/uploads', express.static(config.uploadsDir, { dotfiles: 'deny', index:
 // Sitio web estático
 app.use(express.static(path.join(__dirname, 'public')));
 
-// --- API --------------------------------------------------------------------
+// --- API GraphQL ------------------------------------------------------------
+// Toda la API nueva vive en POST /graphql. El body ya pasó por express.json
+// (límite de 100 KB). La protección CSRF la hace Apollo (csrfPrevention).
+app.use('/graphql', middlewareGraphql());
+
+// --- API REST (TP4) -----------------------------------------------------------
 app.get('/api/salud', (req, res) => {
   res.json({ ok: true, servicio: 'cafeteria-origen', hora: new Date().toISOString() });
 });
