@@ -5,19 +5,24 @@ import { ApolloServer } from '@apollo/server';
 import { expressMiddleware } from '@apollo/server/express4';
 
 import { crearContexto, type Contexto } from './contexto';
-import { resolvers } from './resolvers';
+import { combinarResolvers, resolvers } from './resolvers';
+import { testResolvers } from './resolvers/test';
 import { formatearError, reglasDeValidacion } from './seguridad';
+import { esEntornoDeTest } from '../services/datos-de-prueba.service';
 
 const typeDefs = fs.readFileSync(path.join(__dirname, 'schema.graphql'), 'utf8');
+// resetear y sembrar: solo se cargan con NODE_ENV=test (ver schema.test.graphql)
+const typeDefsDeTest = fs.readFileSync(path.join(__dirname, 'schema.test.graphql'), 'utf8');
 
 /**
  * Servidor Apollo de la API. Los tests de resolvers lo usan directamente con
  * `executeOperation`; la app lo monta en POST /graphql con `middlewareGraphql`.
  */
 export function crearServidorApollo(): ApolloServer<Contexto> {
+  const enTest = esEntornoDeTest();
   return new ApolloServer<Contexto>({
-    typeDefs,
-    resolvers,
+    typeDefs: enTest ? [typeDefs, typeDefsDeTest] : typeDefs,
+    resolvers: enTest ? combinarResolvers([resolvers, testResolvers]) : resolvers,
     formatError: formatearError,
     includeStacktraceInErrorResponses: false,
     // Falla 8 del TP4: exige Content-Type: application/json o un header

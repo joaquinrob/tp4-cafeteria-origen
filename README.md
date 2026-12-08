@@ -235,3 +235,65 @@ El apunte es explícito: **se observa y se defiende, no se automatiza**.
 ## 7. Entregables del alumno
 
 Copiar el link del repositorio en [`Documento de Google Sheet`](https://docs.google.com/spreadsheets/d/1pDqMmQXn5BgECrv8xF_jXD2uE_Iyz9xq38HmnOxnvBU/edit?gid=0#gid=0)
+
+## 8. API GraphQL · cola de la barra, resenas y entorno de test
+
+Todas las operaciones van por `POST /graphql` con `Content-Type: application/json`.
+Specs en `openspec/changes/` (`f6-cola-de-la-barra`, `f7-resenas`, `entorno-de-test`, `frontend-graphql`).
+
+### Cola de la barra (BARISTA, MOZO y ADMIN listan; BARISTA y ADMIN cambian estados)
+
+```graphql
+query ColaDeLaBarra {
+  pendientes: pedidos(estado: PENDIENTE) { id mesa { numero } items { cantidad producto { nombre } } }
+  enPreparacion: pedidos(estado: EN_PREPARACION) { id mesa { numero } items { cantidad producto { nombre } } }
+}
+
+mutation AvanzarPedido($id: ID!, $estado: EstadoPedido!) {
+  cambiarEstadoPedido(id: $id, estado: $estado) { id estado }
+}
+```
+
+Variables: `{ "id": "31", "estado": "EN_PREPARACION" }`. Transiciones validas:
+`PENDIENTE -> EN_PREPARACION -> LISTO -> ENTREGADO`, y `CANCELADO` solo desde `PENDIENTE`.
+Una transicion invalida devuelve `BAD_USER_INPUT`; un pedido inexistente, `NOT_FOUND`.
+
+### Resenas (listar es publico; crear exige sesion)
+
+```graphql
+query Resenas { resenas { id autor texto puntaje creadaEn } }
+
+mutation CrearResena($texto: String!, $puntaje: Int!) {
+  crearResena(texto: $texto, puntaje: $puntaje) { id autor puntaje }
+}
+```
+
+Variables: `{ "texto": "Muy rico el filtrado", "puntaje": 5 }`. El autor sale de la sesion.
+Texto de 1 a 500 caracteres y puntaje de 1 a 5; si no, `BAD_USER_INPUT`.
+
+### Entorno de test (solo con `NODE_ENV=test`)
+
+```graphql
+mutation Resetear { resetear }
+mutation Sembrar { sembrar }
+```
+
+Con cualquier otro `NODE_ENV` estas mutaciones no existen en el esquema.
+
+### Pantallas
+
+- `/` sitio publico: menu, carrito, pedido y resenas.
+- `/admin.html` panel del personal.
+- `/barra.html` cola de la barra (refresco cada 10 segundos).
+
+Solo `public/js/graphql.js` hace `fetch`.
+
+### E2E con Playwright
+
+```bash
+npx playwright install chromium   # una sola vez
+npm run test:e2e
+```
+
+Para usar el Chrome ya instalado en vez de descargar Chromium: `E2E_CANAL=chrome npm run test:e2e`.
+El servidor de los E2E arranca solo, en el puerto 3100, con `NODE_ENV=test` y la base en memoria.
