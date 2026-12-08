@@ -1,4 +1,5 @@
 import type { Resolvers } from '../generated/tipos';
+import { barraResolvers } from './barra';
 import { enumsResolvers } from './enums';
 import { mesaResolvers } from './mesa';
 import { pedidoResolvers } from './pedido';
@@ -34,4 +35,5 @@ export const resolvers: Resolvers = combinarResolvers([
   usuarioResolvers,
   resenaResolvers,
   reporteResolvers,
+  barraResolvers,
 ]);
