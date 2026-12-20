@@ -1,0 +1,24 @@
+# Tareas · F4 y F5 Pedidos
+
+- [ ] 1. `src/mesas.ts` con `existeMesa` (CA-4)
+  - Test: `tests/unit/mesas.test.ts`
+- [ ] 2. Límites en 20 y validación del pedido y del id con Zod (CA-7, CA-9, CA-10, CA-15)
+  - Test: `tests/unit/pedido-validacion.test.ts`
+- [ ] 3. `registrar`: alta atómica compartida con REST, sin cambiar sus respuestas (CA-5)
+  - Tests: `tests/resolvers/pedidos.test.ts`, `tests/integracion/pedidos.test.ts` (ya existe, no se toca)
+- [ ] 4. `Mutation.crearPedido` con mesa opcional y total calculado (CA-1, CA-2, CA-11)
+  - Test: `tests/resolvers/pedidos.test.ts`
+- [ ] 5. Errores de `crearPedido` sin guardar nada (CA-4 a CA-10)
+  - Test: `tests/resolvers/pedidos.test.ts`
+- [ ] 6. `Query.pedido` pública (CA-12 a CA-15)
+  - Test: `tests/resolvers/pedidos.test.ts`
+- [ ] 7. Campos `total`, `creadoEn` y `mesa` de `Pedido` (CA-12, CA-17, CA-20)
+  - Test: `tests/resolvers/pedidos.test.ts`
+- [ ] 8. Loader `itemsPorPedido`, `Pedido.items` e `ItemPedido.subtotal` (CA-12, CA-18)
+  - Test: `tests/resolvers/pedidos.test.ts`
+- [ ] 9. Loader `productoPorId` e `ItemPedido.producto` (CA-19)
+  - Test: `tests/resolvers/pedidos.test.ts`
+- [ ] 10. Cantidad fija de consultas SQL (CA-21)
+  - Test: `tests/resolvers/pedidos-n-mas-1.test.ts`
+- [ ] 11. El cliente no fija precios ni ve datos de otros clientes (CA-3, CA-16)
+  - Test: `tests/seguridad/pedidos.test.ts`
