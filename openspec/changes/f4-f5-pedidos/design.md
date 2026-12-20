@@ -57,7 +57,7 @@ tiene más datos que su número. Si más adelante los tiene, solo cambia `existe
 ## Servicio (`src/services/pedidos.service.ts`)
 
 - `crearDesdeMesa({ mesaId, items })`: controla `existeMesa`, y llama a `registrar`.
-- `registrar({ mesa, cliente, items })`: alta compartida con REST.
+- `registrar({ mesa, cliente, items })`: alta que comparten `crearDesdeMesa` y `crear`.
   1. Trae los productos activos en una sola consulta (`WHERE id = ANY($1::int[]) AND activo = true`).
      Si falta alguno, devuelve `producto-inexistente` sin haber escrito nada.
   2. Calcula cada `precio_unitario` con `calcularPrecio()`, y el total.
@@ -65,8 +65,9 @@ tiene más datos que su número. Si más adelante los tiene, solo cambia `existe
      `WITH nuevo AS (INSERT INTO pedidos ... RETURNING *), renglones AS (INSERT INTO pedido_items
      ... SELECT ... FROM nuevo, unnest($3::int[], $4::int[], $5::numeric[]) WITH ORDINALITY ... ORDER BY orden)
      SELECT * FROM nuevo`. Hace falta porque `db.query` usa un pool y no ofrece transacciones.
-- `crear(datos)` (REST y `sembrar`): conserva su validación, su firma y sus mensajes, y
-  pasa a usar `registrar`.
+- `crear(datos)`: conserva su validación, su firma y sus mensajes, y pasa a usar
+  `registrar`. La ruta REST la usa mientras exista. Cuando se borren las rutas, la función
+  queda: la usan `sembrar`, los tests de la barra y CA-16.
 - `obtener(id)`: solo la fila del pedido. Los ítems los trae el loader si se piden.
 - `itemsDePedidos(ids)`: `WHERE pi.pedido_id = ANY($1::int[]) ORDER BY pi.id`.
 

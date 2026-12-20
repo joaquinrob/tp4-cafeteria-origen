@@ -4,8 +4,10 @@
   - Test: `tests/unit/mesas.test.ts`
 - [ ] 2. Límites en 20 y validación del pedido y del id con Zod (CA-7, CA-9, CA-10, CA-15)
   - Test: `tests/unit/pedido-validacion.test.ts`
-- [ ] 3. `registrar`: alta atómica compartida con REST, sin cambiar sus respuestas (CA-5)
-  - Tests: `tests/resolvers/pedidos.test.ts`, `tests/integracion/pedidos.test.ts` (ya existe, no se toca)
+- [ ] 3. `registrar`: alta atómica que también usa `pedidos.crear`, sin cambiar lo que devuelve (CA-5)
+  - Tests: `tests/resolvers/pedidos.test.ts`, más dos que ya existen, llaman a
+    `pedidos.crear` sin pasar por REST y no se tocan: `tests/resolvers/barra.test.ts` y
+    `tests/resolvers/entorno-de-test.test.ts` (`sembrar`, total 17220)
 - [ ] 4. `Mutation.crearPedido` con mesa opcional y total calculado (CA-1, CA-2, CA-11)
   - Test: `tests/resolvers/pedidos.test.ts`
 - [ ] 5. Errores de `crearPedido` sin guardar nada (CA-4 a CA-10)

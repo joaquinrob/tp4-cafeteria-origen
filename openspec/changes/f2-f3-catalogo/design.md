@@ -33,7 +33,7 @@ un `Producto` también se llega desde `ItemPedido.producto`.
   fórmula de nuevo en SQL. La carta tiene 20 productos, así que filtrar en memoria no
   tiene costo apreciable.
 - `obtenerActivo(id)`: función nueva, `SELECT * FROM productos WHERE id = $1 AND activo = true`.
-  `obtener(id)` queda como está para las rutas REST.
+  `obtener(id)` queda como está mientras existan las rutas REST, que son las que la usan.
 
 ## Loaders
 
@@ -81,4 +81,5 @@ cantidad solo para mostrar un total provisorio; el total que vale es el de `crea
 - `precio` es `Int!` y las columnas son `NUMERIC(10, 2)`: un precio con centavos cargado
   por la API REST de administración haría fallar la lista con `INTERNAL_SERVER_ERROR`.
   La carta inicial usa solo enteros. No se redondea, para no mostrar un precio distinto
-  del que se cobra; si se conserva el alta por REST, tiene que exigir enteros.
+  del que se cobra. El riesgo vale mientras exista esa ruta; si se conserva, tiene que
+  exigir enteros.

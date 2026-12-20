@@ -41,7 +41,7 @@ En GraphQL el cliente elige los campos y puede filtrar también por precio máxi
 
 - `src/graphql/resolvers/producto.ts` (archivo propio, ya registrado en `index.ts`).
 - `src/services/catalogo.service.ts`: `listar` suma `precioMax` y se agrega
-  `obtenerActivo`. Las rutas REST siguen igual.
+  `obtenerActivo`. Las rutas REST siguen igual mientras existan.
 - No cambia `schema.graphql`: los tipos y las consultas ya están en el esquema de
   referencia.
 - No cambia el front: `app.js` y `admin.js` ya usan estas operaciones.

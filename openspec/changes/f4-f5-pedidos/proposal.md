@@ -27,8 +27,8 @@ productos.
   propone que existan las mesas 1 a 20, en una constante (`src/mesas.ts`). Ver la
   alternativa en `design.md`.
 - **Límites compartidos:** `MAX_ITEMS_PEDIDO` baja de 50 a 20 y `MAX_CANTIDAD_ITEM` de
-  100 a 20 en `src/validacion.ts`. Así REST, mientras exista, no permite saltear el
-  límite de GraphQL.
+  100 a 20 en `src/validacion.ts`. Así las rutas REST, mientras existan, no permiten
+  saltear el límite de GraphQL.
 - **Pedido inexistente:** `pedido(id)` devuelve `null`, igual que `producto(id)`. El
   esquema ya lo declara opcional.
 - **Producto repetido:** dos ítems con el mismo producto quedan como dos renglones; el
@@ -44,8 +44,9 @@ productos.
 
 - `src/graphql/resolvers/pedido.ts` y `src/graphql/resolvers/mesa.ts` (archivos propios,
   ya registrados en `index.ts`).
-- `src/services/pedidos.service.ts`: alta atómica compartida con REST, `crearDesdeMesa`,
-  `obtener` e `itemsDePedidos`.
+- `src/services/pedidos.service.ts`: alta atómica (compartida con REST mientras existan las
+  rutas), `crearDesdeMesa`, `obtener` e `itemsDePedidos`. `crear` se conserva aunque se
+  borren las rutas.
 - `src/services/catalogo.service.ts`: `porIds`.
 - Nuevo: `src/mesas.ts`.
 - Archivos compartidos: `src/graphql/loaders.ts` (dos loaders) y `src/validacion.ts`
