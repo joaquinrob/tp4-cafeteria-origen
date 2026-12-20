@@ -133,7 +133,7 @@ pedido nace en estado PENDIENTE. Si algo del pedido no es válido, no se guarda 
 - **Entonces** recibe `BAD_USER_INPUT` con un mensaje que no repite el id
 
 #### Scenario: CA-16 no se expone el nombre del cliente
-- **Dado** un pedido creado por REST con `cliente: "Ana"`
+- **Dado** un pedido creado con el servicio (`pedidos.crear`) con `cliente: "Ana"`
 - **Cuando** se consulta `pedido(id) { cliente }`
 - **Entonces** recibe `GRAPHQL_VALIDATION_FAILED`: el campo no existe en el esquema
 

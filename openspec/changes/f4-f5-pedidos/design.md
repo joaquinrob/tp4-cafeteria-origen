@@ -123,8 +123,10 @@ regla del negocio y la decide el servicio.
   La consigna lo acepta. Lo que se ve es la mesa, los productos, el total y la hora; el
   nombre del cliente no está en el esquema (CA-16).
 - **Falla 30:** desde un pedido público se llega a `mesa { pedidos }`. Ese campo no tiene
-  resolver todavía, así que falla sin mostrar datos. F10 tiene que agregarlo con
-  `requiereRol` en el propio campo, no en la consulta raíz.
+  resolver todavía, así que falla sin mostrar datos. F10 lo agrega **sin control de rol**,
+  a propósito, para poder observar la falla en `localhost`: un anónimo ve los pedidos de
+  toda la mesa. Se corrige en la falla 30, con `requiereRol` en el propio campo y no en
+  la consulta raíz.
 - Falla 8: `csrfPrevention` sigue activo; crear un pedido no requiere sesión.
 - Abuso: un anónimo puede crear muchos pedidos, también con alias en una sola petición.
   Lo limitan las fallas 26, 28 y 29.
