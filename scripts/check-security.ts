@@ -15,6 +15,11 @@
  *
  * El código de salida del proceso es 1 si falla algún control crítico.
  *
+ * TP final: las rutas REST de auth, administración, diagnóstico y reseñas se
+ * reemplazaron por GraphQL. Los controles que miraban esos archivos ahora
+ * miran los resolvers y servicios que cumplen la misma función
+ * (openspec/changes/migracion-seguridad-tp4). Ningún control se quitó.
+ *
  * NOTA IMPORTANTE: este script NO explota nada. Sólo analiza el código
  * estáticamente, igual que las planillas de revisión del apunte.
  * =============================================================================
@@ -209,7 +214,7 @@ const CONTROLES: Control[] = [
     detalle:
       'El texto de las reseñas debe tener límite de longitud y control de formato antes de guardarlo.',
     tipo: 'presente',
-    archivos: ['src/routes/comentarios.routes.ts', 'src/services/comentarios.service.ts'],
+    archivos: ['src/graphql/resolvers/resena.ts', 'src/services/comentarios.service.ts'],
     patron: /longitud|maxlength|\.length|trim\s*\(|sanitiz|escap/i,
     critico: false,
   },
@@ -368,10 +373,10 @@ const CONTROLES: Control[] = [
     categoria: 'Autenticación y sesiones',
     titulo: 'Hay protección contra fuerza bruta',
     detalle:
-      'Aplicar rate limiting con express-rate-limit (ya instalado) sobre el endpoint de login, con límite por IP y por cuenta.',
+      'Limitar los intentos de login por IP y por cuenta. En GraphQL el límite se cuenta por intento, dentro del resolver de login (src/services/limite-login.service.ts).',
     tipo: 'presente',
     archivos: ['src'],
-    patron: /express-rate-limit|rateLimit|rate_limit/i,
+    patron: /express-rate-limit|rateLimit|rate_limit|limite-login|estaBloqueado\s*\(/i,
     critico: true,
   },
   {
@@ -443,7 +448,7 @@ const CONTROLES: Control[] = [
     detalle:
       'Al cerrar sesión hay que borrar la sesión del almacén del servidor, no sólo la cookie del navegador.',
     tipo: 'presente',
-    archivos: ['src/routes/auth.routes.ts'],
+    archivos: ['src/graphql/contexto.ts'],
     patron: /destruirSesion\s*\(|borrarSesion\s*\(|eliminarSesion\s*\(|sesiones\.delete\s*\(/,
     critico: true,
   },
@@ -454,7 +459,7 @@ const CONTROLES: Control[] = [
     detalle:
       'No distinguir entre "usuario inexistente" y "contraseña incorrecta": responder siempre lo mismo.',
     tipo: 'ausente',
-    archivos: ['src/routes/auth.routes.ts'],
+    archivos: ['src/graphql/resolvers/usuario.ts'],
     patron: /no existe en el sistema|La contraseña es incorrecta|contraseña incorrecta/i,
     critico: true,
   },
@@ -476,7 +481,7 @@ const CONTROLES: Control[] = [
     detalle:
       'Aplicar requiereRol("admin") a las rutas de administración: si no, cualquiera autenticado (incluso con rol "cliente") entra al panel.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
+    archivos: ['src/routes/admin.routes.ts', 'src/graphql/resolvers'],
     patron: /requiereRol\s*\(/,
     critico: true,
   },
@@ -487,8 +492,8 @@ const CONTROLES: Control[] = [
     detalle:
       'La actualización de usuarios debe comprobar el rol de quien la pide antes de cambiar el campo "rol" (escalada de privilegios).',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /req\.usuario\.rol\s*===|req\.usuario\.rol\s*!==|ROLES_ADMIN|ADMIN_ROLES/i,
+    archivos: ['src/graphql/resolvers/usuario.ts'],
+    patron: /req\.usuario\.rol\s*===|req\.usuario\.rol\s*!==|ROLES_ADMIN|ADMIN_ROLES|usuarioId\s*===\s*admin\.id/i,
     critico: false,
   },
 
@@ -512,7 +517,7 @@ const CONTROLES: Control[] = [
     titulo: 'El comando se ejecuta sin shell y con argumentos separados',
     detalle: 'Usar spawn("ping", ["-c", "3", host], { shell: false }).',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
+    archivos: ['src/services/conexion.service.ts'],
     patron: /spawn\s*\(|execFile\s*\(/,
     critico: true,
   },
@@ -523,7 +528,7 @@ const CONTROLES: Control[] = [
     detalle:
       'Sólo se permite consultar a los servidores de proveedor conocidos: el resto se rechaza.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
+    archivos: ['src/graphql/resolvers/reporte.ts'],
     patron: /whitelist|lista blanca|permitidos|HOSTS|validos/i,
     critico: true,
   },
@@ -555,22 +560,23 @@ const CONTROLES: Control[] = [
   {
     id: 'CFG-03',
     categoria: 'Configuración',
-    titulo: 'El endpoint de diagnóstico está protegido',
+    titulo: 'No existe un endpoint ni una query de diagnóstico',
     detalle:
-      '/api/_diagnostico no puede quedar abierto a cualquiera: debe exigir sesión (y rol admin) o eliminarse.',
-    tipo: 'presente',
-    archivos: ['src/routes/debug.routes.ts'],
-    patron: /requiereSesion|requiereRol/,
+      'En el TP final /api/_diagnostico se elimina y el esquema GraphQL no tiene ninguna query de diagnóstico (fallas 21-22).',
+    tipo: 'ausente',
+    archivos: ['src/app.ts', 'src/routes', 'src/graphql/schema.graphql'],
+    patron: /_diagnostico|debugRoutes|diagnostico\s*[:(]/i,
     critico: true,
   },
   {
     id: 'CFG-04',
     categoria: 'Configuración',
     titulo: 'El diagnóstico no filtra variables de entorno',
-    detalle: 'No devolver process.env completo ni credenciales en la respuesta.',
+    detalle:
+      'No devolver process.env completo ni credenciales en la respuesta. La API (rutas y resolvers) solo puede leer NODE_ENV; el resto de la configuración sale de src/config.ts.',
     tipo: 'ausente',
-    archivos: ['src/routes/debug.routes.ts'],
-    patron: /process\.env/,
+    archivos: ['src/routes', 'src/graphql'],
+    patron: /process\.env(?!\.NODE_ENV\b)/,
     critico: true,
   },
   {
