@@ -7,8 +7,9 @@ export const VARIEDADES_PERMITIDAS = Object.keys(PRECIO_POR_GRAMO);
 export const ESTADOS_PERMITIDOS = ['abierto', 'preparando', 'listo', 'entregado'];
 export const ROLES_PERMITIDOS = ['admin', 'barista', 'mozo', 'cliente'];
 
-export const MAX_ITEMS_PEDIDO = 50;
-export const MAX_CANTIDAD_ITEM = 100;
+// Límites de un pedido (falla 9 del TP4 y F4): los comparten REST y GraphQL.
+export const MAX_ITEMS_PEDIDO = 20;
+export const MAX_CANTIDAD_ITEM = 20;
 
 // Error que se puede mostrar al cliente tal cual (lo usa el manejador de errores)
 export function errorValidacion(mensaje: string, status = 400): ErrorHttp {
