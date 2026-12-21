@@ -97,12 +97,20 @@ export async function deleteConToken(agenteHttp: Agente, url: string) {
   return agenteHttp.delete(urlConToken);
 }
 
-/** Inicia sesión con un usuario de prueba. */
+/** Mutacion de login (F8). La sesion es la misma cookie `sid` que usan las rutas REST. */
+const MUTACION_LOGIN =
+  'mutation Login($usuario: String!, $contrasena: String!) { login(usuario: $usuario, contrasena: $contrasena) { id usuario rol } }';
+
+/**
+ * Inicia sesión con un usuario de prueba por POST /graphql.
+ * La respuesta HTTP es 200 aunque el login falle: el resultado está en
+ * `body.data.login` o en `body.errors`.
+ */
 export async function login(agenteHttp: Agente, username: string, password: string) {
-  const token = await tokenCsrf(agenteHttp);
-  const cuerpo: Cuerpo = { username, password };
-  if (token) cuerpo._csrf = token;
-  return agenteHttp.post('/api/auth/login').send(cuerpo);
+  return agenteHttp
+    .post('/graphql')
+    .set('Content-Type', 'application/json')
+    .send({ query: MUTACION_LOGIN, variables: { usuario: username, contrasena: password } });
 }
 
 /**

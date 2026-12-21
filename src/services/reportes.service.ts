@@ -89,3 +89,35 @@ export async function ticketPromedio(): Promise<{ promedio: Numerico }> {
   );
   return rows[0];
 }
+
+export interface FilaReporteOrigen {
+  origen: string;
+  unidades: number;
+  facturado: number;
+}
+
+/**
+ * Unidades vendidas y facturado por origen del cafe (F9).
+ *
+ * No incluye pasteleria (no tiene origen) ni pedidos cancelados. `desde` y
+ * `hasta` son fechas AAAA-MM-DD ya validadas, opcionales, y se incluyen ambas
+ * puntas. Viajan como parametros: nunca se concatenan en el SQL (falla 2).
+ */
+export async function porOrigen(desde: string | null = null, hasta: string | null = null): Promise<FilaReporteOrigen[]> {
+  const { rows } = await db.query<FilaReporteOrigen>(
+    `SELECT pr.variedad AS origen,
+            SUM(pi.cantidad)::int AS unidades,
+            ROUND(SUM(pi.cantidad * pi.precio_unitario))::int AS facturado
+       FROM pedido_items pi
+       JOIN productos pr ON pr.id = pi.producto_id
+       JOIN pedidos p ON p.id = pi.pedido_id
+      WHERE pr.variedad IS NOT NULL
+        AND p.estado <> 'cancelado'
+        AND ($1::date IS NULL OR p.creado_en >= $1::date)
+        AND ($2::date IS NULL OR p.creado_en < $2::date + 1)
+      GROUP BY pr.variedad
+      ORDER BY pr.variedad`,
+    [desde, hasta]
+  );
+  return rows;
+}

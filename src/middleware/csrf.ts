@@ -18,9 +18,6 @@ import { leerCookies } from './sesion';
 
 const METODOS_SEGUROS = ['GET', 'HEAD', 'OPTIONS'];
 
-// El login no tiene sesion previa que robar y ya tiene rate limiting
-const RUTAS_EXCLUIDAS = ['/api/auth/login'];
-
 export function entregarTokenCsrf(req: Request, res: Response): void {
   let token = leerCookies(req).csrf;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) {
@@ -53,7 +50,6 @@ function origenValido(req: Request): boolean {
 
 export function verificarCsrf(req: Request, res: Response, next: NextFunction) {
   if (METODOS_SEGUROS.includes(req.method)) return next();
-  if (RUTAS_EXCLUIDAS.includes(req.originalUrl.split('?')[0])) return next();
 
   if (!origenValido(req)) {
     return res.status(403).json({ error: 'Origen no permitido.' });

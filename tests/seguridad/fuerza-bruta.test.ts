@@ -9,8 +9,9 @@
  * bloqueando los logins de esa misma suite (y los resultados serían
  * inconsistentes).
  *
- * node --test ejecuta cada archivo en un proceso separado, así que este
- * archivo tiene su propio estado de rate limiting.
+ * Vitest ejecuta cada archivo en su propio módulo, así que este archivo
+ * tiene su propio estado de rate limiting. Desde el TP final el login es la
+ * mutación `login` de POST /graphql y el límite se cuenta por intento (F8).
  * =============================================================================
  */
 
@@ -18,7 +19,7 @@ import { test, beforeAll, afterAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 
-import { app, prepararBase, crearUsuarioDePrueba, limpiarDatosDePrueba } from '../apoyo/rest';
+import { app, prepararBase, login, crearUsuarioDePrueba, limpiarDatosDePrueba } from '../apoyo/rest';
 
 describe('Seguridad · Fuerza bruta', () => {
   beforeAll(async () => {
@@ -34,40 +35,32 @@ describe('Seguridad · Fuerza bruta', () => {
     await crearUsuarioDePrueba('sec_brute', 'Sec_Clave_2024!', 'barista');
 
     const INTENTOS = 10;
-    let bloqueado = false;
-    let statusBloqueo = null;
+    let codigoBloqueo: unknown = null;
 
     for (let i = 0; i < INTENTOS; i++) {
-      const res = await request(app)
-        .post('/api/auth/login')
-        .send({ username: 'sec_brute', password: `intento-fallido-${i}` });
-
-      if (res.status !== 401) {
-        bloqueado = true;
-        statusBloqueo = res.status;
+      const res = await login(request(app), 'sec_brute', `intento-fallido-${i}`);
+      const codigo = res.body.errors?.[0]?.extensions?.code;
+      if (codigo !== 'UNAUTHENTICATED') {
+        codigoBloqueo = codigo;
         break;
       }
     }
 
-    assert.ok(
-      bloqueado,
-      `La API aceptó ${INTENTOS} intentos de login fallidos seguidos sin bloquear ni limitar nada ` +
-        '(fuerza bruta ilimitada). Aplicá rate limiting con express-rate-limit sobre /api/auth/login.'
-    );
-    assert.ok(
-      statusBloqueo === 429 || statusBloqueo === 403 || statusBloqueo === 423,
-      `El bloqueo respondió ${statusBloqueo}; se espera 429 (Too Many Requests), 403 o 423 (Locked).`
+    assert.equal(
+      codigoBloqueo,
+      'TOO_MANY_REQUESTS',
+      `La API aceptó ${INTENTOS} intentos de login fallidos seguidos sin bloquear con TOO_MANY_REQUESTS ` +
+        '(fuerza bruta ilimitada). El límite se cuenta por intento en el resolver de login.'
     );
   });
 
   test('el login correcto sigue funcionando después de un bloqueo', async () => {
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'sec_brute', password: 'Sec_Clave_2024!' });
+    const res = await login(request(app), 'sec_brute', 'Sec_Clave_2024!');
+    const codigo = res.body.errors?.[0]?.extensions?.code;
 
     assert.ok(
-      res.status === 200 || res.status === 429 || res.status === 403 || res.status === 423,
-      `El login con contraseña correcta respondió ${res.status}.`
+      res.body.data?.login || codigo === 'TOO_MANY_REQUESTS',
+      `El login con contraseña correcta respondió ${JSON.stringify(res.body)}.`
     );
   });
 });

@@ -17,7 +17,7 @@ La API de Cafetería Origen se migra de REST a GraphQL sin reabrir ninguna de la
 | Validación | Zod 4 dentro de los resolvers de mutación |
 | N+1 | DataLoader, un juego de loaders por petición |
 | Tests | Vitest (unit, resolvers, integración, seguridad) + Supertest; Playwright para E2E |
-| SDD | **A definir por el grupo: Spec-Kit u OpenSpec** (una sola para todo el TP) |
+| SDD | **OpenSpec**: cada cambio en `openspec/changes/<cambio>/` (proposal, design, tasks y specs) |
 
 Todas las versiones están fijadas en `package.json`. No se agregan dependencias sin avisarle al grupo.
 
