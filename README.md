@@ -297,3 +297,75 @@ npm run test:e2e
 
 Para usar el Chrome ya instalado en vez de descargar Chromium: `E2E_CANAL=chrome npm run test:e2e`.
 El servidor de los E2E arranca solo, en el puerto 3100, con `NODE_ENV=test` y la base en memoria.
+
+## 9. API GraphQL · endpoint, sesión y administración
+
+Specs en `openspec/changes/` (`f1-endpoint-unico`, `f8-sesion`, `f9-administracion`, `fallas-25-26-31`, `migracion-seguridad-tp4`).
+
+### Endpoint único (F1)
+
+- Toda la API va por `POST /graphql` con `Content-Type: application/json`. Cualquier otro método responde `405`.
+- No hay Sandbox, no se aceptan arreglos de operaciones (batching) y el body tiene un máximo de 100 KB (`413`, `PAYLOAD_TOO_LARGE`).
+- Más de 10 alias en una operación: `GRAPHQL_VALIDATION_FAILED`.
+- Con `NODE_ENV=production` la introspección está cerrada y los errores no sugieren nombres de campos.
+- Quedan tres rutas REST: `GET /api/salud`, `GET /api/csrf-token` y `POST /api/admin/imagenes` (solo ADMIN, con token CSRF). Productos, pedidos y reportes siguen en REST hasta que se migren F2 a F5.
+
+### Sesión (F8)
+
+```graphql
+mutation Login($usuario: String!, $contrasena: String!) {
+  login(usuario: $usuario, contrasena: $contrasena) { id usuario rol }
+}
+
+query Yo { yo { id usuario rol } }
+
+mutation Logout { logout }
+```
+
+Variables de `Login`: `{ "usuario": "barista", "contrasena": "Barista_Cafe_24!" }`.
+
+- El login deja la cookie `sid` (HttpOnly, SameSite). `yo` devuelve `null` sin sesión y `logout` borra la sesión en el servidor.
+- Credenciales incorrectas: `UNAUTHENTICATED`, con el mismo mensaje exista o no el usuario.
+- Más de 5 fallos por cuenta o 30 por IP en 15 minutos: `TOO_MANY_REQUESTS`. Se cuenta cada `login` ejecutado, no cada petición HTTP.
+- Usuario o contraseña vacíos: `BAD_USER_INPUT`.
+
+### Administración (F9, solo ADMIN)
+
+```graphql
+query Usuarios { usuarios { id usuario rol } }
+
+mutation CambiarRol($usuarioId: ID!, $rol: Rol!) {
+  cambiarRol(usuarioId: $usuarioId, rol: $rol) { id usuario rol }
+}
+
+query ReportePorOrigen($desde: String, $hasta: String) {
+  reportePorOrigen(desde: $desde, hasta: $hasta) { origen unidades facturado }
+}
+
+mutation ProbarConexion($host: String!) { probarConexion(host: $host) }
+```
+
+Variables de ejemplo:
+
+- `CambiarRol`: `{ "usuarioId": "3", "rol": "MOZO" }`.
+- `ReportePorOrigen`: `{ "desde": "2026-12-01", "hasta": "2026-12-31" }`. Las dos fechas son opcionales y van en formato `AAAA-MM-DD`.
+- `ProbarConexion`: `{ "host": "localhost" }`.
+
+Errores:
+
+| Caso | `extensions.code` |
+| --- | --- |
+| Sin sesión | `UNAUTHENTICATED` |
+| Con sesión pero sin rol ADMIN | `FORBIDDEN` |
+| Un admin intenta cambiar su propio rol | `FORBIDDEN` |
+| `usuarioId` que no existe | `NOT_FOUND` |
+| `usuarioId` que no es un entero positivo, fecha mal formada o host fuera de la lista blanca (`proveedor.origen.com`, `localhost`) | `BAD_USER_INPUT` |
+
+Al cambiarle el rol a un usuario se cierran sus sesiones abiertas. El reporte no cuenta los pedidos cancelados. `probarConexion` hace un solo ping sin shell y devuelve `true` si el host respondió.
+
+### Subir una imagen (REST)
+
+`POST /api/admin/imagenes` con la cookie de sesión de un ADMIN, el header `X-CSRF-Token` y el body `{ "nombre": "logo.png", "contenidoBase64": "..." }`.
+
+- Acepta solo imágenes reales, comprobando la firma del archivo y no solo la extensión, de hasta 2 MB.
+- El servidor genera el nombre y responde `{ "url": "/uploads/<nombre>.png" }`.
