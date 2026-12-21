@@ -18,6 +18,7 @@ import { test, beforeAll, afterAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 
+import { postGraphql } from '../apoyo/graphql';
 import {
   app,
   agente,
@@ -40,18 +41,17 @@ describe('Seguridad · Login', () => {
   test('los mensajes de login son genéricos (sin enumeración de usuarios)', async () => {
     await crearUsuarioDePrueba('sec_enum', 'Sec_Clave_2024!', 'barista');
 
-    const inexistente = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'usuario-que-no-existe-xyz', password: 'x' });
-    const contraseñaIncorrecta = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'sec_enum', password: 'contraseña-equivocada' });
+    const inexistente = await login(request(app), 'usuario-que-no-existe-xyz', 'x');
+    const contraseñaIncorrecta = await login(request(app), 'sec_enum', 'contraseña-equivocada');
+    const mensajeInexistente = inexistente.body.errors?.[0]?.message;
+    const mensajeIncorrecta = contraseñaIncorrecta.body.errors?.[0]?.message;
 
+    assert.ok(mensajeInexistente, 'El login de un usuario inexistente no devolvió error.');
     assert.equal(
-      inexistente.body.error,
-      contraseñaIncorrecta.body.error,
-      `Los mensajes distinguen entre "usuario inexistente" (${inexistente.body.error}) y ` +
-        `"contraseña incorrecta" (${contraseñaIncorrecta.body.error}): permite enumerar usuarios.`
+      mensajeInexistente,
+      mensajeIncorrecta,
+      `Los mensajes distinguen entre "usuario inexistente" (${mensajeInexistente}) y ` +
+        `"contraseña incorrecta" (${mensajeIncorrecta}): permite enumerar usuarios.`
     );
   });
 
@@ -59,18 +59,17 @@ describe('Seguridad · Login', () => {
     const http = agente();
     const res = await login(http, "' OR 1=1 --", 'cualquiera');
 
-    assert.notEqual(
-      res.status,
-      200,
-      'El login devolvió 200 con el payload "\' OR 1=1 --": la inyección SQL del login sigue abierta (servicios/usuarios.service.ts).'
+    assert.ok(
+      !res.body.data?.login,
+      'El login aceptó el payload "\' OR 1=1 --": la inyección SQL del login sigue abierta (services/usuarios.service.ts).'
     );
 
-    const yo = await http.get('/api/auth/yo');
-    assert.notEqual(yo.status, 200, 'Quedó una sesión abierta tras un login inyectado.');
+    const yo = await postGraphql(http, 'query Yo { yo { usuario } }');
+    assert.equal(yo.body.data.yo, null, 'Quedó una sesión abierta tras un login inyectado.');
   });
 
   test('el login NO acepta el payload que comenta la contraseña', async () => {
     const res = await login(agente(), "admin'--", 'cualquiera');
-    assert.notEqual(res.status, 200, 'El login aceptó "admin\'--" sin contraseña válida.');
+    assert.ok(!res.body.data?.login, 'El login aceptó "admin\'--" sin contraseña válida.');
   });
 });

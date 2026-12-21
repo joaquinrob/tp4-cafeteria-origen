@@ -136,9 +136,20 @@ function valorSid(cookie: string): string | null {
  * se perdería y los tests medirían la cosa equivocada.
  */
 async function autenticar(username: string, password: string) {
-  const res = await request(app).post('/api/auth/login').send({ username, password });
+  const res = await login(request(app), username, password);
   return { res, cookies: cookiesDe(res), sid: valorSid(cookieCruda(res)) };
 }
+
+/** POST /graphql con las cookies indicadas. */
+function graphql(cookies: string, query: string, variables: Cuerpo = {}) {
+  return request(app)
+    .post('/graphql')
+    .set('Content-Type', 'application/json')
+    .set('Cookie', cookies || '')
+    .send({ query, variables });
+}
+
+const YO = 'query Yo { yo { usuario } }';
 
 /** Cliente HTTP que manda las cookies de sesión en cada petición. */
 function conSesion(cookies: string) {
@@ -403,23 +414,22 @@ describe('Seguridad · Validación de entrada', () => {
   });
 
   test('no se aceptan reseñas sin límite de longitud', async () => {
-    const res = await agente().post('/api/comentarios').send({
-      autor: MARCA_PRUEBA,
-      texto: 'A'.repeat(5000),
-      calificacion: 5,
-    });
+    await crearUsuarioDePrueba('sec_resena', 'Sec_Clave_2024!', 'cliente');
+    const { cookies } = await autenticar('sec_resena', 'Sec_Clave_2024!');
 
-    if (res.status === 201) {
-      assert.ok(
-        (res.body.texto || '').length <= 1000,
-        `Se guardó una reseña de ${(res.body.texto || '').length} caracteres: falta el límite de longitud en el servidor.`
-      );
-    } else {
-      assert.ok(
-        res.status >= 400 && res.status < 500,
-        `La API respondió ${res.status} en vez de rechazar la reseña.`
-      );
-    }
+    const res = await graphql(
+      cookies,
+      'mutation CrearResena($texto: String!, $puntaje: Int!) { crearResena(texto: $texto, puntaje: $puntaje) { texto } }',
+      { texto: 'A'.repeat(5000), puntaje: 5 }
+    );
+
+    assert.equal(
+      res.body.errors?.[0]?.extensions?.code,
+      'BAD_USER_INPUT',
+      `La API aceptó una reseña de 5000 caracteres: ${cuerpo(res).slice(0, 200)}`
+    );
+    const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM comentarios WHERE length(texto) > 500');
+    assert.equal(rows[0].n, 0, 'Se guardó una reseña de más de 500 caracteres.');
   });
 
   test('no se aceptan archivos ejecutables ni se escribe fuera de uploads', async () => {
@@ -432,7 +442,7 @@ describe('Seguridad · Validación de entrada', () => {
     const contenido = Buffer.from('<script>alert(1)</script>').toString('base64');
 
     const res = await http
-      .post('/api/admin/subir-archivo', { nombre: 'prueba.html', contenidoBase64: contenido })
+      .post('/api/admin/imagenes', { nombre: 'prueba.html', contenidoBase64: contenido })
       .set('X-CSRF-Token', token);
 
     if (res.status === 200) {
@@ -454,7 +464,7 @@ describe('Seguridad · Validación de entrada', () => {
     // Path traversal: el nombre del cliente no puede escribir fuera de uploads.
     const nombreMalicioso = '../../pwned-prueba.html';
     await http
-      .post('/api/admin/subir-archivo', {
+      .post('/api/admin/imagenes', {
         nombre: nombreMalicioso,
         contenidoBase64: contenido,
       })
@@ -504,9 +514,7 @@ describe('Seguridad · Autenticación y sesiones', () => {
 
   test('la cookie de sesión lleva HttpOnly, Secure y SameSite', async () => {
     await crearUsuarioDePrueba('sec_cookie', 'Sec_Clave_2024!', 'barista');
-    const res = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'sec_cookie', password: 'Sec_Clave_2024!' });
+    const res = await login(request(app), 'sec_cookie', 'Sec_Clave_2024!');
 
     const cookie = cookieCruda(res);
     assert.ok(/HttpOnly/i.test(cookie), `La cookie de sesión no tiene HttpOnly: ${cookie}`);
@@ -534,9 +542,7 @@ describe('Seguridad · Autenticación y sesiones', () => {
 
     const ids = [];
     for (let i = 0; i < 3; i++) {
-      const res = await request(app)
-        .post('/api/auth/login')
-        .send({ username: 'sec_sid', password: 'Sec_Clave_2024!' });
+      const res = await login(request(app), 'sec_sid', 'Sec_Clave_2024!');
       ids.push(valorSid(cookieCruda(res)));
     }
 
@@ -561,20 +567,15 @@ describe('Seguridad · Autenticación y sesiones', () => {
     assert.equal(loginRes.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
     assert.ok(sid, 'No se pudo leer la cookie de sesión.');
 
-    const antes = await request(app).get('/api/auth/yo').set('Cookie', `sid=${sid}`);
-    assert.equal(antes.status, 200, 'La sesión no estaba activa antes del logout.');
+    const antes = await graphql(`sid=${sid}`, YO);
+    assert.ok(antes.body.data?.yo, 'La sesión no estaba activa antes del logout.');
 
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    await request(app)
-      .post('/api/auth/logout')
-      .set('Cookie', unirCookies(cookies, info ? info.cookies : ''))
-      .set('X-CSRF-Token', info ? info.token : '')
-      .send(info ? { _csrf: info.token } : {});
+    await graphql(cookies, 'mutation Logout { logout }');
 
-    const despues = await request(app).get('/api/auth/yo').set('Cookie', `sid=${sid}`);
+    const despues = await graphql(`sid=${sid}`, YO);
     assert.equal(
-      despues.status,
-      401,
+      despues.body.data?.yo,
+      null,
       'La sesión sigue viva en el servidor después del logout: hay que borrarla del almacén de sesiones, no sólo la cookie.'
     );
   });
@@ -584,16 +585,16 @@ describe('Seguridad · Autenticación y sesiones', () => {
     assert.equal(res.status, 200, 'No se pudo iniciar sesión con el usuario de prueba.');
 
     const { cookies } = await autenticar('sec_autoriz', 'Sec_Clave_2024!');
-    const http = conSesion(cookies);
 
-    for (const [metodo, ruta] of [
-      ['get', '/api/admin/usuarios'],
-      ['get', '/api/admin/productos'],
-    ] as const) {
-      const res = await http[metodo](ruta);
-      assert.ok(
-        res.status === 403 || res.status === 401,
-        `Un usuario con rol "cliente" accedió a ${ruta} (status ${res.status}): falta el control de roles.`
+    for (const operacion of [
+      'query Usuarios { usuarios { id usuario rol } }',
+      'query Reporte { reportePorOrigen { origen facturado } }',
+    ]) {
+      const res = await graphql(cookies, operacion);
+      assert.equal(
+        res.body.errors?.[0]?.extensions?.code,
+        'FORBIDDEN',
+        `Un usuario con rol "cliente" ejecutó ${operacion}: falta el control de roles en el resolver.`
       );
     }
   });
@@ -604,11 +605,13 @@ describe('Seguridad · Autenticación y sesiones', () => {
     assert.ok(id, 'No se pudo obtener el id del usuario de prueba.');
 
     const { cookies } = await autenticar('sec_escalada', 'Sec_Clave_2024!');
-    const http = conSesion(cookies);
 
-    await http.put(`/api/admin/usuarios/${id}`, { rol: 'admin' });
+    await graphql(cookies, 'mutation CambiarRol($usuarioId: ID!, $rol: Rol!) { cambiarRol(usuarioId: $usuarioId, rol: $rol) { rol } }', {
+      usuarioId: String(id),
+      rol: 'ADMIN',
+    });
 
-    const { rows } = await db.query('SELECT rol FROM usuarios WHERE username = $1', ['sec_escalada']);
+    const { rows } = await db.query<{ rol: string }>('SELECT rol FROM usuarios WHERE username = $1', ['sec_escalada']);
     assert.equal(
       rows[0].rol,
       'cliente',
@@ -628,20 +631,18 @@ describe('Seguridad · Inyección de comandos', () => {
     await limpiarDatosDePrueba();
   });
 
+  const PROBAR = 'mutation Probar($host: String!) { probarConexion(host: $host) }';
+
   test('el endpoint de conexión NO ejecuta el comando inyectado', async () => {
     await crearUsuarioDePrueba('sec_cmd', 'Sec_Clave_2024!', 'admin');
     const { cookies } = await autenticar('sec_cmd', 'Sec_Clave_2024!');
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    const http = conSesion(unirCookies(cookies, info ? info.cookies : ''));
 
     const marcador = 'INYECCION_DETECTADA';
-    const res = await http
-      .post('/api/admin/probar-conexion', { host: `127.0.0.1; echo ${marcador}` })
-      .set('X-CSRF-Token', info ? info.token : '');
+    const res = await graphql(cookies, PROBAR, { host: `127.0.0.1; echo ${marcador}` });
 
-    const salida = `${res.body.salida || ''}\n${res.body.error || ''}`;
+    assert.equal(res.body.errors?.[0]?.extensions?.code, 'BAD_USER_INPUT', 'El host inyectado no se rechazó.');
     assert.ok(
-      !salida.includes(marcador),
+      !cuerpo(res).includes(marcador),
       `El comando inyectado se ejecutó y devolvió "${marcador}". Usá spawn() con argumentos separados y shell:false, ` +
         'y validá el host contra una lista blanca.'
     );
@@ -650,18 +651,11 @@ describe('Seguridad · Inyección de comandos', () => {
   test('el endpoint de conexión NO ejecuta un segundo comando encadenado', async () => {
     await crearUsuarioDePrueba('sec_cmd2', 'Sec_Clave_2024!', 'admin');
     const { cookies } = await autenticar('sec_cmd2', 'Sec_Clave_2024!');
-    const info = await obtenerTokenCsrf(conSesion(cookies));
-    const http = conSesion(unirCookies(cookies, info ? info.cookies : ''));
 
-    const res = await http
-      .post('/api/admin/probar-conexion', { host: '127.0.0.1 && id' })
-      .set('X-CSRF-Token', info ? info.token : '');
+    const res = await graphql(cookies, PROBAR, { host: '127.0.0.1 && id' });
 
-    const salida = `${res.body.salida || ''}\n${res.body.error || ''}`;
-    assert.ok(
-      !salida.includes('uid='),
-      `El comando "id" se ejecutó dentro del servidor: ${salida}`
-    );
+    assert.equal(res.body.errors?.[0]?.extensions?.code, 'BAD_USER_INPUT', 'El host encadenado no se rechazó.');
+    assert.ok(!cuerpo(res).includes('uid='), `El comando "id" se ejecutó dentro del servidor: ${cuerpo(res)}`);
   });
 });
 
