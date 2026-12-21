@@ -21,10 +21,15 @@ const typeDefsDeTest = fs.readFileSync(path.join(__dirname, 'schema.test.graphql
  */
 export function crearServidorApollo(): ApolloServer<Contexto> {
   const enTest = esEntornoDeTest();
+  const enProduccion = process.env.NODE_ENV === 'production';
   return new ApolloServer<Contexto>({
     typeDefs: enTest ? [typeDefs, typeDefsDeTest] : typeDefs,
     resolvers: enTest ? combinarResolvers([resolvers, testResolvers]) : resolvers,
     formatError: formatearError,
+    // Falla 25: en produccion nadie descarga el esquema con __schema / __type.
+    introspection: !enProduccion,
+    // Falla 31: en produccion los errores no sugieren nombres ("Did you mean ...?").
+    hideSchemaDetailsFromClientErrors: enProduccion,
     includeStacktraceInErrorResponses: false,
     // Falla 8 del TP4: exige Content-Type: application/json o un header
     // propio, así un formulario de otro sitio no puede disparar mutaciones.

@@ -1,4 +1,4 @@
-import type { GraphQLError, GraphQLFormattedError, ValidationRule } from 'graphql';
+import { GraphQLError, type GraphQLFormattedError, type ValidationRule } from 'graphql';
 
 import { CODIGOS } from './errores';
 
@@ -12,7 +12,33 @@ import { CODIGOS } from './errores';
  * Reglas de validación que corren antes de ejecutar cada operación
  * (límite de profundidad, de costo, de alias...). Se agregan acá.
  */
-export const reglasDeValidacion: ValidationRule[] = [];
+/** Falla 26: cantidad maxima de alias en un documento. */
+export const MAX_ALIAS = 10;
+
+/**
+ * Regla de validacion que rechaza los documentos con demasiados alias
+ * (en operaciones y fragmentos). Corre antes de ejecutar: una operacion
+ * rechazada no llega a ningun resolver, asi que tampoco cuenta intentos de
+ * login.
+ */
+export function limiteDeAlias(maximo = MAX_ALIAS): ValidationRule {
+  return (contexto) => {
+    let alias = 0;
+    let reportado = false;
+    return {
+      Field(nodo) {
+        if (!nodo.alias) return;
+        alias++;
+        if (alias > maximo && !reportado) {
+          reportado = true;
+          contexto.reportError(new GraphQLError(`La operacion tiene demasiados alias (maximo ${maximo}).`, { nodes: [nodo] }));
+        }
+      },
+    };
+  };
+}
+
+export const reglasDeValidacion: ValidationRule[] = [limiteDeAlias()];
 
 /** Errores de la propia consulta (sintaxis, campos inexistentes, variables). */
 const CODIGOS_DE_CONSULTA = [
@@ -47,7 +73,7 @@ export function formatearError(formateado: GraphQLFormattedError, error: unknown
     };
   }
 
-  const original = (error as GraphQLError | undefined)?.originalError ?? error;
+  const original = error instanceof GraphQLError ? (error.originalError ?? error) : error;
   console.error('[graphql] error no previsto en', formateado.path?.join('.') ?? '(sin path)', original);
 
   return {
