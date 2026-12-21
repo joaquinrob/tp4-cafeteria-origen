@@ -19,9 +19,11 @@ Usuario.usuario      -> fila.username
 ```
 
 El limite se consulta ANTES de comparar la contrasena: un usuario bloqueado no
-puede seguir probando, ni siquiera con la clave correcta. Como las mutaciones
-raiz se ejecutan en serie, los `login` con alias de una misma operacion pasan
-uno por uno por el contador.
+puede seguir probando, ni siquiera con la clave correcta. Las mutaciones raiz
+se ejecutan en serie y, como `login` es `Usuario!`, la ejecucion se corta en el
+primer `login` que falla: con alias, un envio prueba a lo sumo una contrasena
+equivocada. Igual el contador vive en el resolver para que cada `login`
+ejecutado cuente, aunque el esquema cambie a un tipo que acepte `null`.
 
 ## Servicio `limite-login.service.ts`
 

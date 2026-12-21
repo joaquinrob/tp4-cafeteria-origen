@@ -75,9 +75,13 @@ por IP. Los logins correctos no cuentan.
 - **Entonces** recibe `TOO_MANY_REQUESTS`
 
 #### Scenario: CA-10 alias en una sola operacion
-- **Dado** una sola operacion con 10 `login` con alias, mismo usuario y contrasenas equivocadas
-- **Cuando** se ejecuta
-- **Entonces** los 5 primeros dan `UNAUTHENTICATED` y los 5 siguientes `TOO_MANY_REQUESTS`
+Como `login` devuelve `Usuario!`, las mutaciones raiz se ejecutan en serie y la
+ejecucion se corta en el primer `login` que falla: el resto de los alias no
+llega a correr. Cada `login` que si se ejecuta cuenta como un intento.
+
+- **Dado** una operacion con 10 `login` con alias, mismo usuario y contrasenas equivocadas
+- **Cuando** se envia 5 veces desde la misma IP
+- **Entonces** cada envio cuenta un solo intento fallido (`UNAUTHENTICATED` en el primer alias y ningun otro alias ejecutado), y el sexto envio da `TOO_MANY_REQUESTS`
 
 #### Scenario: CA-11 la ventana vence
 - **Dado** un usuario bloqueado
