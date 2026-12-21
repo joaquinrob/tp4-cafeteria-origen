@@ -36,6 +36,11 @@ app.use(
   })
 );
 
+// --- API GraphQL ------------------------------------------------------------
+// Toda la API nueva vive en POST /graphql, con su propio parser de JSON
+// (100 KB, falla 32). La protección CSRF la hace Apollo (csrfPrevention).
+app.use('/graphql', ...middlewareGraphql());
+
 // La subida de imagenes viene en base64, necesita un limite mas grande.
 // Para el resto alcanza con 100kb.
 app.use('/api/admin/subir-archivo', express.json({ limit: '3mb' }));
@@ -47,11 +52,6 @@ app.use('/uploads', express.static(config.uploadsDir, { dotfiles: 'deny', index:
 
 // Sitio web estático
 app.use(express.static(path.join(__dirname, 'public')));
-
-// --- API GraphQL ------------------------------------------------------------
-// Toda la API nueva vive en POST /graphql. El body ya pasó por express.json
-// (límite de 100 KB). La protección CSRF la hace Apollo (csrfPrevention).
-app.use('/graphql', middlewareGraphql());
 
 // --- API REST (TP4) -----------------------------------------------------------
 app.get('/api/salud', (req, res) => {
