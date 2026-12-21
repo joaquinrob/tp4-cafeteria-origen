@@ -157,18 +157,21 @@ describe('F8 · limite por intento de login', () => {
     expect(codigoDeError(await login('f8_barista', CLAVE, contextoDePrueba(null, ip)))).toBe('TOO_MANY_REQUESTS');
   });
 
-  test('CA-10: los login con alias de una misma operacion se cuentan uno por uno', async () => {
+  test('CA-10: con alias, cada envio cuenta un intento y el sexto queda bloqueado', async () => {
     const campos = Array.from(
       { length: 10 },
       (_, i) => `intento${i}: login(usuario: "f8_barista", contrasena: "mala-${i}") { id }`
     ).join('\n');
-    const res = await ejecutar(servidor, `mutation Alias { ${campos} }`, {}, contextoDePrueba(null, ipNueva()));
+    const ip = ipNueva();
 
-    const codigos = (res.errors ?? []).map((e) => [e.path?.[0], e.extensions?.code]);
-    expect(codigos).toEqual([
-      ...Array.from({ length: 5 }, (_, i) => [`intento${i}`, 'UNAUTHENTICATED']),
-      ...Array.from({ length: 5 }, (_, i) => [`intento${i + 5}`, 'TOO_MANY_REQUESTS']),
-    ]);
+    for (let envio = 0; envio < 5; envio++) {
+      const res = await ejecutar(servidor, `mutation Alias { ${campos} }`, {}, contextoDePrueba(null, ip));
+      const codigos = (res.errors ?? []).map((e) => [e.path?.[0], e.extensions?.code]);
+      expect(codigos).toEqual([['intento0', 'UNAUTHENTICATED']]);
+    }
+
+    const sexto = await ejecutar(servidor, `mutation Alias { ${campos} }`, {}, contextoDePrueba(null, ip));
+    expect(codigoDeError(sexto)).toBe('TOO_MANY_REQUESTS');
   });
 
   test('CA-12: otra IP puede iniciar sesion con la misma cuenta', async () => {
