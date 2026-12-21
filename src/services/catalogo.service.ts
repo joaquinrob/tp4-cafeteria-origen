@@ -3,11 +3,13 @@ import { calcularPrecio } from '../catalogo';
 import { enLista, TIPOS_PERMITIDOS, VARIEDADES_PERMITIDAS } from '../validacion';
 import type { DatosProducto, Producto, ProductoConPrecio } from '../tipos';
 
-/** Filtros del menú, tal como llegan en la query string. */
+/** Filtros del menú. */
 export interface FiltrosCatalogo {
   tipo?: string;
   variedad?: string;
   q?: string;
+  /** Precio máximo, inclusive. Se compara con el resultado de calcularPrecio(). */
+  precioMax?: number;
 }
 
 /** Datos que manda el panel de administracion al crear o editar. */
@@ -26,7 +28,7 @@ type Id = number | string;
 
 /** Lista productos aplicando los filtros del menu. */
 export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoConPrecio[]> {
-  const { tipo, variedad, q } = filtros;
+  const { tipo, variedad, q, precioMax } = filtros;
 
   // Si el filtro no es uno de los valores conocidos no hay nada que mostrar
   if (tipo && !enLista(tipo, TIPOS_PERMITIDOS)) return [];
@@ -53,7 +55,11 @@ export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoCon
 
   const { rows } = await db.query<Producto>(sql, params);
 
-  return rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+  const productos = rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+  // El precio máximo se aplica sobre calcularPrecio(), no en el WHERE: así la
+  // regla de precios no se repite en SQL.
+  if (precioMax === undefined) return productos;
+  return productos.filter((p) => p.precio <= precioMax);
 }
 
 /** Obtiene un producto por id (el id ya viene validado como entero). */
@@ -61,6 +67,12 @@ export async function obtener(id: number): Promise<ProductoConPrecio | null> {
   const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [id]);
   if (!rows[0]) return null;
   return { ...rows[0], precio: calcularPrecio(rows[0]) };
+}
+
+/** Obtiene un producto activo por id, o null si no existe o está desactivado. */
+export async function obtenerActivo(id: number): Promise<Producto | null> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1 AND activo = true', [id]);
+  return rows[0] ?? null;
 }
 
 /** Crea un producto nuevo. */
