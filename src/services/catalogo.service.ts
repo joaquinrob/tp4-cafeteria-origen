@@ -75,6 +75,15 @@ export async function obtenerActivo(id: number): Promise<Producto | null> {
   return rows[0] ?? null;
 }
 
+/**
+ * Productos por id, activos o no: un pedido viejo sigue mostrando un producto
+ * que después se desactivó. Una sola consulta para todos los ids (DataLoader).
+ */
+export async function porIds(ids: readonly number[]): Promise<Producto[]> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = ANY($1::int[])', [[...ids]]);
+  return rows;
+}
+
 /** Crea un producto nuevo. */
 export async function crear(datos: DatosProductoEntrada): Promise<Producto> {
   const { rows } = await db.query<Producto>(
