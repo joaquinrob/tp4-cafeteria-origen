@@ -9,7 +9,7 @@ import config from '../config';
 import * as catalogo from '../services/catalogo.service';
 import * as usuarios from '../services/usuarios.service';
 import { requiereSesion, requiereRol } from '../middleware/auth';
-import { sesiones } from '../middleware/sesion';
+import { cerrarSesionesDe } from '../middleware/sesion';
 import {
   enLista,
   errorValidacion,
@@ -19,7 +19,7 @@ import {
   TIPOS_PERMITIDOS,
   VARIEDADES_PERMITIDAS,
 } from '../validacion';
-import type { Sesion, Usuario } from '../tipos';
+import type { Usuario } from '../tipos';
 
 const router = express.Router();
 
@@ -31,19 +31,6 @@ const router = express.Router();
  * Ahora todo el router exige sesión y rol admin.
  */
 router.use(requiereSesion, requiereRol('admin'));
-
-/**
- * Cierra las sesiones abiertas de un usuario. La sesión guarda una copia del
- * usuario (con su rol), así que si cambian el rol o la contraseña hay que
- * descartarlas: si no, siguen valiendo con los datos viejos hasta que venzan.
- * `conservar` es la sesión de la petición actual, para no sacar del panel a
- * quien está haciendo el cambio sobre su propia cuenta.
- */
-function cerrarSesionesDe(idUsuario: number, conservar?: Sesion): void {
-  for (const [sid, sesion] of sesiones) {
-    if (sesion.usuario.id === idUsuario && sesion !== conservar) sesiones.delete(sid);
-  }
-}
 
 /** GET /api/admin/usuarios */
 router.get('/usuarios', async (req, res, next) => {

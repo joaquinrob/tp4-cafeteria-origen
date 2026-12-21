@@ -44,8 +44,8 @@ export function noAutenticado(): GraphQLError {
 }
 
 /** Hay sesión, pero el rol no alcanza. */
-export function prohibido(): GraphQLError {
-  return error('FORBIDDEN', 'No tenés permisos para esta operación.');
+export function prohibido(mensaje = 'No tenés permisos para esta operación.'): GraphQLError {
+  return error('FORBIDDEN', mensaje);
 }
 
 /** Se superó el límite de intentos o de costo. */
