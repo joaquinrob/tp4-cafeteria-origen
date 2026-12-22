@@ -174,6 +174,13 @@ describe('F8 · limite por intento de login', () => {
     expect(codigoDeError(sexto)).toBe('TOO_MANY_REQUESTS');
   });
 
+  test('CA-21: los logins correctos no cuentan como intentos', async () => {
+    const ip = ipNueva();
+    for (let i = 0; i < 6; i++) {
+      expect((await login('f8_barista', CLAVE, contextoDePrueba(null, ip))).errors).toBeUndefined();
+    }
+  });
+
   test('CA-12: otra IP puede iniciar sesion con la misma cuenta', async () => {
     const ip = ipNueva();
     for (let i = 0; i < 5; i++) await login('f8_barista', `mala-${i}`, contextoDePrueba(null, ip));
