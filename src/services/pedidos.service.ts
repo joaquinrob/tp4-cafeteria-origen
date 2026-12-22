@@ -182,6 +182,38 @@ export async function itemsDePedidos(ids: readonly number[]): Promise<PedidoItem
   return rows;
 }
 
+/** Mesa y estado (null = todos) de los que se piden los pedidos (F10). */
+export interface ClavePedidosDeMesa {
+  mesa: number;
+  estado: string | null;
+}
+
+/** Fila de `pedidos` con la posicion (desde 1) de la clave a la que responde. */
+export type FilaPedidoDeMesa = Pedido & { orden: number };
+
+/** Tope de pedidos por mesa en Mesa.pedidos. */
+export const MAX_PEDIDOS_POR_MESA = 20;
+
+/**
+ * Pedidos de varias mesas en UNA consulta (DataLoader), del mas nuevo al mas
+ * viejo. El tope se aplica a cada mesa y no al total. Las claves viajan como
+ * arreglos paralelos, siempre como parametros.
+ */
+export async function pedidosDeMesas(claves: readonly ClavePedidosDeMesa[]): Promise<FilaPedidoDeMesa[]> {
+  const { rows } = await db.query<FilaPedidoDeMesa>(
+    `SELECT *
+       FROM (SELECT p.*, k.orden::int AS orden,
+                    ROW_NUMBER() OVER (PARTITION BY k.orden ORDER BY p.id DESC) AS n
+               FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(mesa, estado, orden)
+               JOIN pedidos p ON p.mesa = k.mesa
+                             AND (k.estado IS NULL OR p.estado = k.estado)) t
+      WHERE n <= $3
+      ORDER BY orden, id DESC`,
+    [claves.map((c) => String(c.mesa)), claves.map((c) => c.estado), MAX_PEDIDOS_POR_MESA]
+  );
+  return rows;
+}
+
 /** Devuelve un pedido con sus items. */
 export async function obtenerConItems(id: Id): Promise<PedidoConItems | null> {
   const { rows: pedidos } = await db.query<Pedido>(
