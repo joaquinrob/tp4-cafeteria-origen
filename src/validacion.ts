@@ -7,7 +7,7 @@ export const VARIEDADES_PERMITIDAS = Object.keys(PRECIO_POR_GRAMO);
 export const ESTADOS_PERMITIDOS = ['abierto', 'preparando', 'listo', 'entregado'];
 export const ROLES_PERMITIDOS = ['admin', 'barista', 'mozo', 'cliente'];
 
-// Límites de un pedido (falla 9 del TP4 y F4): los comparten REST y GraphQL.
+// Límites de un pedido (falla 9 del TP4 y F4): los comparten el resolver y el servicio.
 export const MAX_ITEMS_PEDIDO = 20;
 export const MAX_CANTIDAD_ITEM = 20;
 

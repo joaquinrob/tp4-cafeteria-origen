@@ -58,16 +58,14 @@ export const usuarioResolvers: Resolvers = {
       // Se controla antes de comparar la contrasena: bloqueado es bloqueado.
       if (limite.estaBloqueado(ctx.ip, usuario)) throw demasiadosIntentos();
 
-      if (usuario.length > MAX_USUARIO || contrasena.length > MAX_CONTRASENA) {
-        limite.registrarFallo(ctx.ip, usuario);
-        throw loginFallido();
-      }
+      // El intento se cuenta antes del await: si no, muchas peticiones a la vez
+      // pasarian el control de arriba. Si el login es correcto se descuenta.
+      limite.registrarFallo(ctx.ip, usuario);
+      if (usuario.length > MAX_USUARIO || contrasena.length > MAX_CONTRASENA) throw loginFallido();
 
       const fila = await usuarios.autenticar(usuario, contrasena);
-      if (!fila) {
-        limite.registrarFallo(ctx.ip, usuario);
-        throw loginFallido();
-      }
+      if (!fila) throw loginFallido();
+      limite.anularFallo(ctx.ip, usuario);
 
       const datosSesion: UsuarioSesion = { id: fila.id, username: fila.username, rol: fila.rol, nombre: fila.nombre };
       ctx.sesion.iniciar(datosSesion);

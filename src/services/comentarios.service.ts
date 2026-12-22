@@ -32,7 +32,9 @@ export async function listar({ limit, offset } = { limit: 20, offset: 0 }): Prom
 /** Crea un comentario. */
 export async function crear(datos: Partial<NuevoComentario>): Promise<Comentario> {
   const autor = validarTexto(datos.autor, 'autor', MAX_LONGITUD_AUTOR);
-  const texto = validarTexto(datos.texto, 'texto', MAX_LONGITUD_TEXTO);
+  // Se valida, pero se guarda tal cual: validarTexto() devuelve el texto recortado.
+  validarTexto(datos.texto, 'texto', MAX_LONGITUD_TEXTO);
+  const texto = datos.texto;
   const calificacion = validarEntero(datos.calificacion, 1, 5);
   if (!calificacion) {
     throw errorValidacion('La calificacion tiene que ser un numero del 1 al 5.');

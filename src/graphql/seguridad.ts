@@ -262,10 +262,26 @@ const CODIGOS_DE_CONSULTA = [
 const CODIGOS_PUBLICOS = new Set<unknown>([...CODIGOS, ...CODIGOS_DE_CONSULTA]);
 
 /**
+ * Mensaje de los errores que arma graphql. Los que copian un valor recibido se
+ * reemplazan por uno en castellano (fallas 5-7); los demas se conservan porque
+ * solo nombran campos o tipos, que no pueden contener HTML.
+ */
+function mensajePublico(mensaje: string, codigo: unknown): string {
+  if (codigo === 'BAD_USER_INPUT' && mensaje.startsWith('Variable "$')) return 'Los datos enviados no son válidos.';
+  if (codigo === 'GRAPHQL_PARSE_FAILED') return 'La consulta tiene un error de sintaxis.';
+  if (codigo === 'OPERATION_RESOLUTION_FAILURE') return 'La operación pedida no está en la consulta.';
+  if (codigo === 'GRAPHQL_VALIDATION_FAILED' && /cannot represent|^Expected value of type/.test(mensaje)) {
+    return 'Un valor de la consulta no es del tipo esperado.';
+  }
+  return mensaje;
+}
+
+/**
  * formatError de Apollo (fallas 21-22 del TP4).
  *
  * - Nunca sale un stacktrace.
- * - Los errores esperados (CODIGOS) y los de la consulta conservan su mensaje.
+ * - Los errores esperados (CODIGOS) conservan su mensaje; los de la consulta
+ *   tambien, salvo que repitan un valor recibido (ver mensajePublico).
  * - Cualquier otro error se registra en el log del servidor y al cliente le
  *   llega "Error interno del servidor." con INTERNAL_SERVER_ERROR: nada de
  *   SQL, rutas ni nombres de tablas.
@@ -275,7 +291,7 @@ export function formatearError(formateado: GraphQLFormattedError, error: unknown
 
   if (CODIGOS_PUBLICOS.has(codigo)) {
     return {
-      message: formateado.message,
+      message: mensajePublico(formateado.message, codigo),
       ...(formateado.locations && { locations: formateado.locations }),
       ...(formateado.path && { path: formateado.path }),
       extensions: { code: codigo },

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { Resolvers } from '../generated/tipos';
-import { errorEntrada } from '../errores';
+import { errorEntrada, noEncontrado } from '../errores';
 import { validar } from '../validacion';
 import * as pedidos from '../../services/pedidos.service';
 import { MAX_CANTIDAD_ITEM, MAX_ITEMS_PEDIDO } from '../../validacion';
@@ -38,9 +38,11 @@ export const esquemaIdPedido = z.object({
 
 export const pedidoResolvers: Resolvers = {
   Query: {
-    pedido: (_padre, args) => {
+    pedido: async (_padre, args) => {
       const { id } = validar(esquemaIdPedido, { id: args.id });
-      return pedidos.obtener(id);
+      const pedido = await pedidos.obtener(id);
+      if (!pedido) throw noEncontrado('El pedido no existe.');
+      return pedido;
     },
   },
 
