@@ -33,5 +33,5 @@
 - [ ] 12. Sacar `graphql-depth-limit`, `@types/graphql-depth-limit` y su `overrides` de
   `package.json`, solo si el grupo lo aprueba en el PR de esta spec
   - Test: `npm run typecheck`, `npm test` y `npm run test:seguridad` en verde
-- [ ] 13. Reflexiones de las fallas 27 y 28 en `SEGURIDAD-GRAPHQL.md`
+- [x] 13. Reflexiones de las fallas 27 y 28 en `SEGURIDAD-GRAPHQL.md`
   - Sin test: se revisa en el PR

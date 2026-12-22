@@ -16,6 +16,6 @@
   - Test: `tests/seguridad/autorizacion-por-campo.test.ts`
 - [x] 7. Inventario de campos alcanzables desde operaciones abiertas (CA-9, CA-10)
   - Test: `tests/seguridad/campos-publicos.test.ts`
-- [ ] 8. Reflexión de la falla 30 en `SEGURIDAD-GRAPHQL.md`: qué es, cómo se observó,
+- [x] 8. Reflexión de la falla 30 en `SEGURIDAD-GRAPHQL.md`: qué es, cómo se observó,
   cómo se corrigió, qué test la cubre y qué cambiaría en un proyecto real
   - Sin test: se revisa en el PR
