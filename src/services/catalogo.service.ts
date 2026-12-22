@@ -3,11 +3,13 @@ import { calcularPrecio } from '../catalogo';
 import { enLista, TIPOS_PERMITIDOS, VARIEDADES_PERMITIDAS } from '../validacion';
 import type { DatosProducto, Producto, ProductoConPrecio } from '../tipos';
 
-/** Filtros del menú, tal como llegan en la query string. */
+/** Filtros del menú. */
 export interface FiltrosCatalogo {
   tipo?: string;
   variedad?: string;
   q?: string;
+  /** Precio máximo, inclusive. Se compara con el resultado de calcularPrecio(). */
+  precioMax?: number;
 }
 
 /** Datos que manda el panel de administracion al crear o editar. */
@@ -24,9 +26,12 @@ type Id = number | string;
  * algo como  Colombia' OR '1'='1  se traia todo el catalogo.
  */
 
+/** Tope de productos por consulta (falla 28). El catalogo tiene 20. */
+export const MAX_PRODUCTOS = 100;
+
 /** Lista productos aplicando los filtros del menu. */
 export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoConPrecio[]> {
-  const { tipo, variedad, q } = filtros;
+  const { tipo, variedad, q, precioMax } = filtros;
 
   // Si el filtro no es uno de los valores conocidos no hay nada que mostrar
   if (tipo && !enLista(tipo, TIPOS_PERMITIDOS)) return [];
@@ -49,11 +54,16 @@ export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoCon
     params.push('%' + busqueda + '%');
     sql += ' AND (nombre ILIKE $' + params.length + ' OR descripcion ILIKE $' + params.length + ')';
   }
-  sql += ' ORDER BY tipo, variedad NULLS FIRST, id';
+  params.push(MAX_PRODUCTOS);
+  sql += ' ORDER BY tipo, variedad NULLS FIRST, id LIMIT $' + params.length;
 
   const { rows } = await db.query<Producto>(sql, params);
 
-  return rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+  const productos = rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+  // El precio máximo se aplica sobre calcularPrecio(), no en el WHERE: así la
+  // regla de precios no se repite en SQL.
+  if (precioMax === undefined) return productos;
+  return productos.filter((p) => p.precio <= precioMax);
 }
 
 /** Obtiene un producto por id (el id ya viene validado como entero). */
@@ -61,6 +71,21 @@ export async function obtener(id: number): Promise<ProductoConPrecio | null> {
   const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [id]);
   if (!rows[0]) return null;
   return { ...rows[0], precio: calcularPrecio(rows[0]) };
+}
+
+/** Obtiene un producto activo por id, o null si no existe o está desactivado. */
+export async function obtenerActivo(id: number): Promise<Producto | null> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1 AND activo = true', [id]);
+  return rows[0] ?? null;
+}
+
+/**
+ * Productos por id, activos o no: un pedido viejo sigue mostrando un producto
+ * que después se desactivó. Una sola consulta para todos los ids (DataLoader).
+ */
+export async function porIds(ids: readonly number[]): Promise<Producto[]> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = ANY($1::int[])', [[...ids]]);
+  return rows;
 }
 
 /** Crea un producto nuevo. */

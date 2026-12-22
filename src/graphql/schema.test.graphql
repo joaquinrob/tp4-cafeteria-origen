@@ -1,0 +1,15 @@
+# =============================================================================
+# Extension del esquema SOLO para NODE_ENV=test (ver servidor.ts).
+#
+# Con cualquier otro entorno este archivo no se carga: las mutaciones no
+# existen, no aparecen en la introspeccion y una operacion que las nombre
+# falla en la validacion. Las usan los E2E para arrancar con datos conocidos.
+# Spec: openspec/changes/entorno-de-test.
+# =============================================================================
+
+extend type Mutation {
+  "Solo NODE_ENV=test. Borra pedidos y resenas, restaura roles y cierra sesiones."
+  resetear: Boolean!
+  "Solo NODE_ENV=test. Carga catalogo, usuarios, una resena y el pedido de ejemplo."
+  sembrar: Boolean!
+}

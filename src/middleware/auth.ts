@@ -5,8 +5,8 @@ import type { Rol } from '../tipos';
 
 /**
  * Middlewares de autenticacion y autorizacion.
- * requiereRol('admin') ahora se usa en admin.routes, debug.routes y para
- * borrar resenas.
+ * En el TP final solo los usa la ruta REST de imagenes (admin.routes). En
+ * GraphQL el control de rol esta en src/graphql/autorizacion.ts.
  */
 
 /** Exige que haya una sesión válida. */
