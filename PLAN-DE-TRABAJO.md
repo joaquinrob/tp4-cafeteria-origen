@@ -17,7 +17,7 @@ main  ◄── (PR final, 20/12) ── dev ◄── PRs revisados por otro in
 - **Un PR a `dev` por funcionalidad**, no un PR gigante al final. El TP pide "una rama por funcionalidad" y mira la frecuencia de commits: después de cada merge, se reinicia la rama personal desde `dev` o se usa una rama corta `garcia-f8-sesion`, `robles-barra`, etc. (no puede llamarse `feature/garcia/...` porque choca con `feature/garcia`).
 - Cada PR lo revisa **otro integrante** (rotación: García → revisa a Bamberger, Bamberger → a Robles, Robles → a García).
 - Primero va el **PR de la spec** (se aprueba antes de codear), después el PR con el código.
-- Orden de commits en cada funcionalidad, sin el trailer `Co-Authored-By` del agente:
+- Orden de commits en cada funcionalidad, con el trailer `Co-Authored-By` del agente en los commits que generó:
   1. `spec: <funcionalidad>`
   2. `test: <funcionalidad> (rojo)`
   3. `feat: <funcionalidad> (verde)`
