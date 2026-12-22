@@ -7,6 +7,8 @@ Cada entrada cuenta qué se le pidió al agente, qué devolvió, qué estaba mal
 | 1 | García | F8: el límite de login con alias | Sí (26) |
 | 2 | García | F1: tests de seguridad que nacían en verde | Sí (29 y 32) |
 | 3 | García | F9: la lista blanca de `probarConexion` | No (falla 20 del TP4) |
+| 4 | Robles | F6: el SQL de la cola armado por partes | No (falla 3 del TP4) |
+| 5 | Robles | Frontend: el E2E del refresco de la barra | No |
 
 ---
 
@@ -69,4 +71,52 @@ Lo mismo pasó con la introspección en `fallas-25-26-31`, que Apollo ya cierra 
 
 ---
 
-<!-- Entradas de Bamberger y Robles: al menos 2 por persona. -->
+## 4 · F6: la consulta de la cola armaba el SQL por partes
+
+**Integrante:** Robles · **Spec:** `openspec/changes/f6-cola-de-la-barra` · **Falla:** 3 del TP4 (inyeccion SQL en el filtro por mesa)
+
+**Que se le pidio.** El servicio de `pedidos(mesaId, estado)`, con los dos filtros opcionales, a partir de la spec de F6 y con sus tests ya en rojo.
+
+**Que devolvio.** Una funcion `listarPedidos` que juntaba las condiciones en un arreglo y despues las metia en la consulta: `SELECT * FROM pedidos ${where} ORDER BY id ASC LIMIT ${MAX_PEDIDOS}`.
+
+**Que estaba mal.** Los valores del usuario iban como parametros (`$1`, `$2`), asi que en ese momento no se podia inyectar nada. Pero el texto del SQL se armaba con `${...}`, que es lo que prohibe `AGENTS.md` y el mismo patron de la falla 3 del TP4. Alcanzaba con que alguien agregara despues un filtro concatenado para reabrirla.
+
+**Como se detecto.** Con `npm run check:security`: el control SQLI-01 marco `barra.service.ts` y quedo en 36/37. Los 36 tests de F6 estaban en verde, o sea que ningun test lo iba a avisar.
+
+**Como se corrigio.** Se cambio por una consulta fija, donde un filtro en `null` no filtra, y el limite tambien va como parametro:
+
+```sql
+SELECT * FROM pedidos
+ WHERE ($1::text IS NULL OR mesa = $1)
+   AND ($2::text IS NULL OR estado = $2)
+ ORDER BY id ASC
+ LIMIT $3
+```
+
+El checklist volvio a 37/37 sin tocar ningun test.
+
+**Aprendizaje.** Que los tests esten en verde dice que la funcion anda, no que este bien escrita. Por eso se corren las cuatro verificaciones y no solo `npm test`.
+
+---
+
+## 5 · Frontend: el E2E del refresco de la barra fallaba y la pantalla estaba bien
+
+**Integrante:** Robles · **Spec:** `openspec/changes/frontend-graphql` · **¿Fallas 25 a 32?** No
+
+**Que se le pidio.** Los E2E de `barra.html`, entre ellos el CA-13: la cola se vuelve a pedir cada 10 segundos.
+
+**Que devolvio.** Un test que adelantaba el reloj del navegador 10 segundos, esperaba a que **saliera** la peticion y enseguida lo adelantaba otros 10.
+
+**Que estaba mal.** `barra.js` no pide la cola de nuevo si la peticion anterior todavia no termino, para no encimar consultas cuando hay mala señal. El test adelantaba el reloj antes de que llegara la respuesta, entonces ese refresco se salteaba a proposito. El error era del test, que no tenia en cuenta ese caso.
+
+**Como se detecto.** Al correr Playwright: 8 de 9 en verde y CA-13 en rojo, con 3 peticiones esperadas y 2 recibidas. El motivo esta en `cargarCola()`, en `barra.js`.
+
+**Como se corrigio.** El test ahora espera cada **respuesta** antes de adelantar el reloj. No se bajo la cantidad esperada ni se saco el control de `barra.js`, y la spec no cambio porque el criterio estaba bien. El arreglo se hizo antes de commitear el test.
+
+Al redactar esta entrada se probo el test rompiendo la pantalla a proposito. Con un refresco de 10 minutos se pone en rojo, pero con uno de 20 segundos sigue en verde: `waitForResponse` espera hasta 30 segundos y mientras tanto el reloj sigue corriendo. O sea que detecta que falta el refresco, pero no que el intervalo este mal por unos segundos.
+
+**Aprendizaje.** La salida facil era sacar el control de `barra.js` para que el test pasara, y eso empeoraba la pantalla. Antes de tocar algo hay que entender cual de los dos esta mal.
+
+---
+
+<!-- Entradas de Bamberger: al menos 2 por persona. -->
