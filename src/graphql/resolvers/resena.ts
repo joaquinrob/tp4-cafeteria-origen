@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { Resolvers } from '../generated/tipos';
 import { requiereSesion } from '../autorizacion';
-import { validar } from '../validacion';
+import { esquemaPagina, validar } from '../validacion';
 import * as comentarios from '../../services/comentarios.service';
 
 /**
@@ -24,9 +24,11 @@ export const esquemaResena = z.object({
   puntaje: z.number().int(MENSAJE_PUNTAJE).min(1, MENSAJE_PUNTAJE).max(5, MENSAJE_PUNTAJE),
 });
 
+const esquemaListado = esquemaPagina(20);
+
 export const resenaResolvers: Resolvers = {
   Query: {
-    resenas: () => comentarios.listar(),
+    resenas: (_padre, args) => comentarios.listar(validar(esquemaListado, { limit: args.limit, offset: args.offset })),
   },
 
   Mutation: {

@@ -15,6 +15,9 @@ import type { Rol, UsuarioSesion } from '../tipos';
  * El front puede esconder botones, pero la decisión se toma acá.
  */
 
+/** Roles que pueden ver los pedidos de todas las mesas. */
+export const ROLES_PERSONAL: readonly Rol[] = ['barista', 'mozo', 'admin'];
+
 /** Devuelve el usuario de la sesión o lanza UNAUTHENTICATED. */
 export function requiereSesion(ctx: Pick<Contexto, 'usuario'>): UsuarioSesion {
   if (!ctx.usuario) throw noAutenticado();

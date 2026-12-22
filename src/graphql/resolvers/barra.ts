@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Resolvers } from '../generated/tipos';
 import { requiereRol } from '../autorizacion';
 import { errorEntrada, noEncontrado } from '../errores';
-import { validar } from '../validacion';
+import { esquemaPagina, validar } from '../validacion';
 import * as barra from '../../services/barra.service';
 
 /**
@@ -17,7 +17,8 @@ import * as barra from '../../services/barra.service';
  * UNAUTHENTICATED aunque mande datos invalidos.
  */
 
-const esquemaFiltro = z.object({
+// Pagina de 100 por defecto: la cola de la barra se ve entera (falla 28).
+const esquemaFiltro = esquemaPagina(100).extend({
   mesaId: z.number().int().positive('La mesa no es valida.').max(9999, 'La mesa no es valida.').nullish(),
 });
 
@@ -29,10 +30,16 @@ export const barraResolvers: Resolvers = {
   Query: {
     pedidos: (_padre, args, ctx) => {
       requiereRol(ctx, 'barista', 'mozo', 'admin');
-      const { mesaId } = validar(esquemaFiltro, { mesaId: args.mesaId });
+      const { mesaId, limit, offset } = validar(esquemaFiltro, {
+        mesaId: args.mesaId,
+        limit: args.limit,
+        offset: args.offset,
+      });
       return barra.listarPedidos({
         mesa: mesaId ? String(mesaId) : null,
         estado: args.estado ?? null,
+        limit,
+        offset,
       });
     },
   },

@@ -97,6 +97,8 @@ máximo (`limit`, o el tamaño fijo de `design.md`). Los alias suman cada uno.
 - **Dado** la consulta del CA-9 con `limit: $limit` en los dos `pedidos`
 - **Cuando** se la manda con `{ "limit": 100 }` y después con `{ "limit": 20 }`
 - **Entonces** la primera recibe `TOO_MANY_REQUESTS` y la segunda responde sin errores
+- **Y** si no se mandan variables pero la operación declara `$limit: Int = 100`, también
+  recibe `TOO_MANY_REQUESTS`
 
 #### Scenario: CA-11 los alias no esquivan el costo
 - **Dado** una barista
@@ -114,13 +116,19 @@ máximo (`limit`, o el tamaño fijo de `design.md`). Los alias suman cada uno.
 - **Dado** el esquema de `schema.graphql`
 - **Cuando** se buscan las listas que no tienen `limit` ni entrada en `TAMANIO_DE_LISTAS`
 - **Entonces** no hay ninguna, y en un esquema armado en el test con
-  `extra: [Producto!]!` en `Query` aparece `Query.extra`
+  `extra: [Producto!]!` en `Query` aparece `Query.extra`, y `{ extra { id } }` cuesta más
+  de 10.000
 
 #### Scenario: CA-14 el cálculo no tarda de forma exponencial
 - **Dado** 30 fragmentos encadenados sobre `Query`, donde cada uno usa dos veces al
   siguiente y el último pide `__typename`
 - **Cuando** se calcula su costo
 - **Entonces** termina en menos de un segundo
+
+#### Scenario: CA-24 por HTTP el rechazo no parece una caída del servidor
+- **Dado** la app levantada con Supertest
+- **Cuando** se manda por `POST /graphql` una consulta de más de 10.000
+- **Entonces** responde HTTP 429, y no 500, con `TOO_MANY_REQUESTS` en `errors`
 
 ### Requirement: Paginación con un limit máximo de 100
 

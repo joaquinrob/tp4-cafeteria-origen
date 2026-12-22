@@ -55,8 +55,8 @@ type ItemPedido {
 type Mesa {
   id: ID!
   numero: Int!
-  "Solo personal (BARISTA, MOZO, ADMIN). Ver falla 30."
-  pedidos(estado: EstadoPedido): [Pedido!]!
+  "Solo personal (BARISTA, MOZO, ADMIN). Del más nuevo al más viejo. limit de 1 a 100."
+  pedidos(estado: EstadoPedido, limit: Int = 20, offset: Int = 0): [Pedido!]!
 }
 
 type Pedido {
@@ -112,9 +112,10 @@ type Query {
   producto(id: ID!): Producto
   "Público: conocer el id alcanza."
   pedido(id: ID!): Pedido
-  "BARISTA, MOZO, ADMIN."
-  pedidos(mesaId: Int, estado: EstadoPedido): [Pedido!]!
-  resenas: [Resena!]!
+  "BARISTA, MOZO, ADMIN. Del más viejo al más nuevo. limit de 1 a 100."
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 100, offset: Int = 0): [Pedido!]!
+  "De la más nueva a la más vieja. limit de 1 a 100."
+  resenas(limit: Int = 20, offset: Int = 0): [Resena!]!
   "ADMIN."
   reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]!
   "ADMIN."

@@ -20,10 +20,11 @@ export const MAX_LONGITUD_TEXTO = 500;
  * con textContent y no con innerHTML, y ademas hay CSP.
  */
 
-/** Lista todos los comentarios, del más nuevo al más viejo. */
-export async function listar(): Promise<Comentario[]> {
+/** Lista una pagina de comentarios, del más nuevo al más viejo. */
+export async function listar({ limit, offset } = { limit: 20, offset: 0 }): Promise<Comentario[]> {
   const { rows } = await db.query<Comentario>(
-    'SELECT * FROM comentarios ORDER BY id DESC'
+    'SELECT * FROM comentarios ORDER BY id DESC LIMIT $1 OFFSET $2',
+    [limit, offset]
   );
   return rows;
 }

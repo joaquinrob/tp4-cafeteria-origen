@@ -1,3 +1,4 @@
+import path from 'path';
 import { defineConfig } from 'vitest/config';
 
 /**
@@ -24,6 +25,11 @@ function nivel(nombre: string) {
 }
 
 export default defineConfig({
+  resolve: {
+    // Una sola copia de graphql, la misma que usa Apollo. Si no, Vite toma
+    // index.mjs para nuestro codigo e isObjectType() no reconoce el esquema.
+    alias: [{ find: /^graphql$/, replacement: path.resolve(__dirname, 'node_modules/graphql/index.js') }],
+  },
   test: {
     environment: 'node',
     env: entorno,

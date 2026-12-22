@@ -41,10 +41,8 @@ import {
   productoPorNombre,
   crearUsuarioDePrueba,
   cookieCruda,
-  MARCA_PRUEBA,
   limpiarDatosDePrueba,
 } from '../apoyo/rest';
-import type { Pedido, PedidoItem, ProductoConPrecio } from '../../src/tipos';
 
 /** Cuerpo JSON de una petición. */
 type Cuerpo = Record<string, unknown>;
@@ -151,6 +149,15 @@ function graphql(cookies: string, query: string, variables: Cuerpo = {}) {
 
 const YO = 'query Yo { yo { usuario } }';
 
+const CREAR_PEDIDO =
+  'mutation Crear($input: NuevoPedidoInput!) { crearPedido(input: $input) { id total items { cantidad } } }';
+
+/** Cuantos pedidos hay guardados: un pedido rechazado no puede sumar ninguno. */
+async function cantidadDePedidos(): Promise<number> {
+  const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM pedidos');
+  return rows[0].n;
+}
+
 /** Cliente HTTP que manda las cookies de sesión en cada petición. */
 function conSesion(cookies: string) {
   const cabeceras = { Cookie: cookies || '' };
@@ -177,53 +184,53 @@ describe('Seguridad · Inyección SQL', () => {
 
   test('la búsqueda del catálogo NO se puede ampliar con SQL', async () => {
     const payload = "' or '1'='1";
-    const res = await agente().get(`/api/productos?q=${encodeURIComponent(payload)}`);
-    const productos: ProductoConPrecio[] = res.body.productos || [];
+    const res = await graphql('', 'query Buscar($texto: String) { productos(filtro: { texto: $texto }) { nombre } }', {
+      texto: payload,
+    });
+    const escaparon: { nombre: string }[] = res.body.data?.productos ?? [];
 
-    const escaparon = productos.filter(
-      (p) => !`${p.nombre} ${p.descripcion}`.toLowerCase().includes(payload)
-    );
+    assert.equal(res.body.errors, undefined, 'La búsqueda tiene que tratar el payload como texto común.');
     assert.equal(
       escaparon.length,
       0,
-      `La búsqueda devolvió ${productos.length} productos (${escaparon.length} que no contienen el texto buscado): el payload sigue inyectando SQL en el catálogo.`
+      `La búsqueda devolvió ${escaparon.length} productos que no contienen el texto buscado: el payload sigue inyectando SQL en el catálogo.`
     );
   });
 
   test('el filtro por origen NO se puede ampliar con SQL', async () => {
-    const res = await agente().get(
-      `/api/productos?variedad=${encodeURIComponent("Colombia' OR '1'='1")}`
-    );
-    const productos: ProductoConPrecio[] = res.body.productos || [];
+    const res = await graphql('', 'query Origen($origen: String) { productos(filtro: { origen: $origen }) { nombre } }', {
+      origen: "Colombia' OR '1'='1",
+    });
+    const productos: { nombre: string }[] = res.body.data?.productos ?? [];
 
-    const fueraDeColombia = productos.filter((p) => p.variedad !== 'Colombia');
+    assert.equal(res.body.errors, undefined, 'El filtro tiene que tratar el payload como texto común.');
     assert.equal(
-      fueraDeColombia.length,
+      productos.length,
       0,
-      `El filtro por origen devolvió ${productos.length} productos (${fueraDeColombia.length} de otros orígenes): el payload sigue inyectando SQL.`
+      `El filtro por origen devolvió ${productos.length} productos para un origen que no existe: el payload sigue inyectando SQL.`
     );
   });
 
   test('el filtro por mesa NO se puede ampliar con SQL', async () => {
-    const res = await agente().get(
-      `/api/pedidos?mesa=${encodeURIComponent("' OR '1'='1")}`
-    );
-    const pedidos: Pedido[] = res.body.pedidos || [];
+    await crearUsuarioDePrueba('sec_mesa', 'Sec_Clave_2024!', 'barista');
+    const { cookies } = await autenticar('sec_mesa', 'Sec_Clave_2024!');
+    const res = await graphql(cookies, 'query Mesa($mesa: Int) { pedidos(mesaId: $mesa) { id } }', { mesa: "' OR '1'='1" });
 
-    const otrasMesas = pedidos.filter((p) => !String(p.mesa).includes("' OR '1'='1"));
     assert.equal(
-      otrasMesas.length,
-      0,
-      `El filtro por mesa devolvió ${pedidos.length} pedidos de otras mesas: el payload sigue inyectando SQL.`
+      res.body.errors?.[0]?.extensions?.code,
+      'BAD_USER_INPUT',
+      'El filtro por mesa aceptó un texto con SQL en lugar de un número.'
     );
+    assert.equal(res.body.data ?? null, null, 'El filtro por mesa devolvió pedidos con un payload de SQL.');
   });
 
   test('el reporte por origen NO filtra otras tablas con UNION', async () => {
-    const res = await agente().get(
-      `/api/reportes/ventas-por-variedad?variedad=${encodeURIComponent(
-        "Brasil' UNION SELECT username, password, 1, 1 FROM usuarios--"
-      )}`
-    );
+    await crearUsuarioDePrueba('sec_union', 'Sec_Clave_2024!', 'admin');
+    const { cookies } = await autenticar('sec_union', 'Sec_Clave_2024!');
+    const res = await graphql(cookies, 'query R($desde: String) { reportePorOrigen(desde: $desde) { origen facturado } }', {
+      desde: "2024-01-01' UNION SELECT username, password, 1, 1 FROM usuarios--",
+    });
+    assert.equal(res.body.errors?.[0]?.extensions?.code, 'BAD_USER_INPUT', 'El reporte aceptó un UNION en la fecha.');
 
     const { rows: usuarios } = await db.query<{ username: string; password: string }>('SELECT username, password FROM usuarios');
     const texto = cuerpo(res);
@@ -262,8 +269,10 @@ describe('Seguridad · Cross-Site Scripting', () => {
 
   test('el servidor NO devuelve HTML sin escapar en los errores', async () => {
     const payload = '<script>alert(1)</script>';
-    const res = await agente().get(`/api/productos/${encodeURIComponent(payload)}`);
+    const res = await graphql('', 'query P($id: ID!) { producto(id: $id) { id } }', { id: payload });
     const texto = cuerpo(res);
+
+    assert.ok(res.body.errors, 'Un id con HTML tiene que dar un error.');
 
     assert.ok(
       !/<script/i.test(texto),
@@ -326,28 +335,18 @@ describe('Seguridad · CSRF', () => {
         'exponerlo (por ejemplo GET /api/csrf-token) y validarlo en el servidor.'
     );
 
-    const producto = await productoPorNombre('Espresso Pocillo Brasil');
-    const cuerpoPedido = {
-      mesa: '1',
-      cliente: MARCA_PRUEBA,
-      items: [{ productoId: producto.id, cantidad: 1 }],
-    };
+    // La subida de imagenes es la unica operacion que queda en REST con sesion.
+    const imagen = { nombre: 'prueba.txt', contenidoBase64: 'aG9sYQ==' };
 
     // Sin token: tiene que ser rechazado.
-    const sinToken = await conSesion(cookies).post('/api/pedidos', cuerpoPedido);
-    assert.ok(
-      sinToken.status >= 400,
-      `La API aceptó un POST sin token anti-CSRF (status ${sinToken.status}).`
-    );
+    const sinToken = await conSesion(cookies).post('/api/admin/imagenes', imagen);
+    assert.equal(sinToken.status, 403, `La API aceptó un POST sin token anti-CSRF (status ${sinToken.status}).`);
 
-    // Con token: tiene que funcionar.
+    // Con token pasa el control: el 400 es porque el archivo no es una imagen.
     const conToken = await conSesion(unirCookies(cookies, info.cookies))
-      .post('/api/pedidos', Object.assign({}, cuerpoPedido, { _csrf: info.token }))
+      .post('/api/admin/imagenes', imagen)
       .set('X-CSRF-Token', info.token);
-    assert.ok(
-      conToken.status < 500,
-      `La API devolvió ${conToken.status} al enviar el token: revisá la verificación.`
-    );
+    assert.equal(conToken.status, 400, `La API devolvió ${conToken.status} al enviar el token: revisá la verificación.`);
   });
 });
 
@@ -367,50 +366,32 @@ describe('Seguridad · Validación de entrada', () => {
 
   test('no se aceptan cantidades negativas', async () => {
     const producto = await productoPorNombre('Espresso Pocillo Colombia');
-    const res = await agente().post('/api/pedidos').send({
-      mesa: '1',
-      cliente: MARCA_PRUEBA,
-      items: [{ productoId: producto.id, cantidad: -5 }],
+    const antes = await cantidadDePedidos();
+    const res = await graphql('', CREAR_PEDIDO, {
+      input: { mesaId: 1, items: [{ productoId: producto.id, cantidad: -5 }] },
     });
 
-    if (res.status === 201) {
-      assert.ok(
-        Number(res.body.total) >= 0,
-        `Se creó un pedido con total NEGATIVO (${res.body.total}): la cantidad no se valida en el servidor.`
-      );
-      const items: PedidoItem[] = res.body.items || [];
-      const cantidades = items.map((i) => Number(i.cantidad));
-      assert.ok(
-        cantidades.every((c) => c > 0),
-        `Se guardó una cantidad no positiva (${cantidades.join(', ')}).`
-      );
-    } else {
-      assert.ok(
-        res.status >= 400 && res.status < 500,
-        `La API respondió ${res.status} en vez de rechazar la entrada inválida (debería ser 4xx).`
-      );
-    }
+    assert.equal(
+      res.body.errors?.[0]?.extensions?.code,
+      'BAD_USER_INPUT',
+      `Se aceptó una cantidad negativa: ${cuerpo(res)}`
+    );
+    assert.equal(await cantidadDePedidos(), antes, 'Se guardó un pedido con una cantidad negativa.');
   });
 
   test('no se aceptan cantidades no numéricas', async () => {
     const producto = await productoPorNombre('Espresso Pocillo Colombia');
-    const res = await agente().post('/api/pedidos').send({
-      mesa: '1',
-      cliente: MARCA_PRUEBA,
-      items: [{ productoId: producto.id, cantidad: 'muchos' }],
+    const antes = await cantidadDePedidos();
+    const res = await graphql('', CREAR_PEDIDO, {
+      input: { mesaId: 1, items: [{ productoId: producto.id, cantidad: 'muchos' }] },
     });
 
-    if (res.status === 201) {
-      assert.ok(
-        Number.isFinite(Number(res.body.total)),
-        `Se creó un pedido con total inválido (${res.body.total}).`
-      );
-    } else {
-      assert.ok(
-        res.status >= 400 && res.status < 500,
-        `La API respondió ${res.status} (500 = el servidor no validó el tipo de la cantidad).`
-      );
-    }
+    assert.equal(
+      res.body.errors?.[0]?.extensions?.code,
+      'BAD_USER_INPUT',
+      `Se aceptó una cantidad que no es un número: ${cuerpo(res)}`
+    );
+    assert.equal(await cantidadDePedidos(), antes, 'Se guardó un pedido con una cantidad no numérica.');
   });
 
   test('no se aceptan reseñas sin límite de longitud', async () => {
@@ -692,11 +673,10 @@ describe('Seguridad · Configuración y exposición de información', () => {
   });
 
   test('la API NO devuelve stack traces al cliente', async () => {
-    const res = await agente().post('/api/pedidos').send({
-      mesa: '1',
-      cliente: 'Prueba',
-      items: [{ productoId: 999999, cantidad: 1 }],
+    const res = await graphql('', CREAR_PEDIDO, {
+      input: { mesaId: 1, items: [{ productoId: '999999', cantidad: 1 }] },
     });
+    assert.ok(res.body.errors, 'Un producto inexistente tiene que dar un error.');
     const texto = cuerpo(res);
 
     assert.ok(!/"stack"/.test(texto), 'La respuesta incluye el stack trace del error.');

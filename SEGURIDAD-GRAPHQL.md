@@ -6,10 +6,10 @@ Una reflexión por falla, con este formato: **qué es**, **cómo se observa**, *
 | --- | --- | --- | --- |
 | 25 | Introspección abierta en producción | García | `openspec/changes/fallas-25-26-31` |
 | 26 | Abuso de alias | García | `openspec/changes/fallas-25-26-31` y `f8-sesion` |
-| 27 | Consultas profundas | Bamberger | *pendiente* |
-| 28 | Consultas costosas | Bamberger | *pendiente* |
+| 27 | Consultas profundas | Bamberger | `openspec/changes/falla-27-28-profundidad-y-costo` |
+| 28 | Consultas costosas | Bamberger | `openspec/changes/falla-27-28-profundidad-y-costo` |
 | 29 | Batching sin límite | García | `openspec/changes/f1-endpoint-unico` |
-| 30 | Autorización por campo ausente | Bamberger | *pendiente* |
+| 30 | Autorización por campo ausente | Bamberger | `openspec/changes/falla-30-autorizacion-por-campo` |
 | 31 | Mensajes que filtran el esquema | García | `openspec/changes/fallas-25-26-31` |
 | 32 | Tamaño de petición sin límite | García | `openspec/changes/f1-endpoint-unico` |
 
@@ -56,13 +56,43 @@ Un detalle que apareció en TDD: como `login` devuelve `Usuario!`, la ejecución
 
 ## Falla 27 · Consultas profundas
 
-*Pendiente: la redacta Bamberger con F10.*
+**Que es.** Un pedido tiene una mesa y una mesa tiene pedidos, asi que la consulta puede dar vueltas en ese circulo todas las veces que quiera: `pedidos { mesa { pedidos { mesa { ... } } } }`. El texto crece un renglon por vuelta y la respuesta se multiplica.
+
+**Como se observo.** El 21/12/2026, en `localhost`, con sesion de barista y solo 4 pedidos, todos de la mesa 4, antes de poner el limite:
+
+| Niveles | Respuesta |
+| --- | --- |
+| 3 | 291 bytes |
+| 5 | 1.187 bytes |
+| 7 | 4.771 bytes |
+| 9 | 19.107 bytes |
+| 11 | 76.451 bytes |
+
+Cada vuelta mas multiplica la respuesta por 4, que es la cantidad de pedidos de la mesa. Con la correccion, la de 7 niveles responde `400` con `GRAPHQL_VALIDATION_FAILED` y el mensaje "La consulta es demasiado profunda (máximo 6 niveles)."
+
+**Como se corrigio.** Con la regla de validacion `limiteDeProfundidad` (`src/graphql/seguridad.ts`), que corre antes de ejecutar nada: no se llega a consultar la base. Cuenta tambien lo que esta adentro de los fragmentos, asi repartir la consulta no la esquiva, y guarda la profundidad de cada fragmento para no recorrerlo dos veces.
+
+**Que test la cubre.** `tests/seguridad/profundidad.test.ts` (CA-1 a CA-5 y CA-7) y `tests/unit/limite-profundidad.test.ts` (CA-3 y CA-6).
+
+**En un proyecto real.** El maximo se elige mirando las consultas del front: la mas profunda de las nuestras llega a 3. Conviene ademas pensar si el circulo hace falta en el esquema, porque lo que no existe no hay que limitarlo.
 
 ---
 
 ## Falla 28 · Consultas costosas
 
-*Pendiente: la redacta Bamberger con F10.*
+**Que es.** Una consulta puede ser corta, poco profunda y carisima, porque pide listas adentro de listas o la misma lista varias veces con alias. Contar niveles no alcanza: hay que contar cuantos objetos puede devolver.
+
+**Como se observo.** El 21/12/2026, en `localhost`, con los mismos 4 pedidos: `pedidos { id }` devolvio 67 bytes, y pedir dos veces con alias `pedidos { mesa { pedidos { items { producto { nombre } } } } }` devolvio 2.983 bytes, con solo 4 niveles. Ademas las listas no se podian paginar: `pedidos(limit: 5)` daba `Unknown argument "limit"`. Con la correccion, esa misma consulta responde `429` con `TOO_MANY_REQUESTS` y el mensaje "La consulta es demasiado costosa (máximo 10000).", y `pedidos(limit: 1000)` responde `BAD_USER_INPUT`.
+
+**Como se corrigio.** Son dos defensas:
+- **Costo maximo:** el plugin `limiteDeCosto` (`src/graphql/seguridad.ts`) calcula cuantos objetos puede devolver la operacion en el peor caso, multiplicando el tamanio de cada lista por lo que tiene adentro, y rechaza las de mas de 10.000 antes de ejecutarlas. Una lista nueva sin tamanio declarado se rechaza siempre.
+- **Paginacion:** `pedidos`, `resenas` y `Mesa.pedidos` aceptan `limit` (de 1 a 100) y `offset`, y el catalogo trae como maximo 100 productos.
+
+La primera version rechazaba bien pero respondia `500`, como si se hubiera caido el servidor. Se vio probando a mano y quedo como CA-24.
+
+**Que test la cubre.** `tests/seguridad/costo.test.ts` (CA-9 a CA-12, CA-22 y CA-24), `tests/unit/costo.test.ts`, `tests/unit/paginacion.test.ts` y `tests/resolvers/paginacion.test.ts`. El CA-22 manda las consultas reales de las pantallas, para que el limite no rompa el sitio.
+
+**En un proyecto real.** El limite es por consulta, asi que alguien puede mandar muchas seguidas que esten justo abajo. Se sumaria un cupo de costo por usuario y por minuto, un tiempo maximo por consulta en la base, y paginacion por cursor, porque un `offset` grande igual obliga a la base a recorrer las filas que saltea.
 
 ---
 
@@ -84,7 +114,23 @@ Un detalle que apareció en TDD: como `login` devuelve `Usuario!`, la ejecución
 
 ## Falla 30 · Autorización por campo ausente
 
-*Pendiente: la redacta Bamberger con F10 (`Mesa.pedidos`).*
+**Que es.** Controlar el rol solo en las operaciones no alcanza, porque a un mismo dato se llega por varios caminos. `pedidos` ya era solo del personal, pero `pedido(id)` es publico (el cliente sigue su pedido sin cuenta) y desde ahi se pasaba a `mesa { pedidos }`.
+
+**Como se observo.** El 21/12/2026, en `localhost`, sin sesion y con el id de un pedido propio de la mesa 4:
+
+```graphql
+query Espiar($id: ID!) {
+  pedido(id: $id) { id mesa { numero pedidos { id total items { cantidad producto { nombre } } } } }
+}
+```
+
+La respuesta trajo los 4 pedidos de la mesa, con el total y los productos de los otros tres. Con la sesion de un cliente pasaba lo mismo. Con la correccion, el anonimo recibe `UNAUTHENTICATED` ("Necesitás iniciar sesión.") y el cliente `FORBIDDEN`, los dos con `mesa: null` y el resto de su pedido intacto. La barista los sigue viendo.
+
+**Como se corrigio.** `requiereRol(ctx, ...ROLES_PERSONAL)` adentro del resolver de `Mesa.pedidos` (`src/graphql/resolvers/mesa.ts`), asi no importa por donde se llegue. Va antes de llamar al loader: si no, la consulta a la base se hace igual aunque despues se rechace.
+
+**Que test la cubre.** `tests/seguridad/autorizacion-por-campo.test.ts` (CA-1 a CA-8) y `tests/seguridad/campos-publicos.test.ts` (CA-9 y CA-10), que arma la lista de todos los campos a los que llega una operacion publica y falla si aparece uno que nadie reviso.
+
+**En un proyecto real.** Los ids de los pedidos son numeros seguidos, asi que cualquiera puede probar otros en `pedido(id)`. No muestra datos del cliente, pero en un sistema real el enlace de seguimiento llevaria un codigo al azar. Las reglas de acceso, ademas, irian en la capa de negocio o en la base, para que valgan tambien fuera de GraphQL.
 
 ---
 
