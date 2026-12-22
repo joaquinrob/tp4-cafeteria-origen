@@ -11,6 +11,7 @@ Cada entrada cuenta qué se le pidió al agente, qué devolvió, qué estaba mal
 | 5 | Robles | Frontend: el E2E del refresco de la barra | No |
 | 6 | Robles | Falla 28: el rechazo por costo respondia 500 | Sí (28) |
 | 7 | Robles | Falla 28: el valor por defecto de una variable esquivaba el costo | Sí (28) |
+| 8 | García | Revisión final: rutas REST abiertas y logins simultáneos | Sí (26) |
 
 ---
 
@@ -154,6 +155,26 @@ Al redactar esta entrada se probo el test rompiendo la pantalla a proposito. Con
 **Como se corrigio.** Se corrigio el CA-10 en su propio commit y se agrego el caso al test. Para confirmar que lo detecta, se saco esa parte del codigo en una copia: el test se puso en rojo.
 
 **Aprendizaje.** Cuando la spec y el codigo salen del mismo lugar, los dos pueden tener el mismo agujero y los tests quedan en verde. La spec se revisa pensando como la esquivaria alguien.
+
+---
+
+## 8 · Revisión final: rutas REST abiertas y logins simultáneos
+
+**Integrante:** García · **Specs:** `migracion-seguridad-tp4` (CA-13) y `f8-sesion` (CA-20) · **Fallas:** 26, y 12 y 18 del TP4
+
+**Qué se le pidió.** Comparar el proyecto terminado con la consigna y corregir las diferencias.
+
+**Qué había devuelto antes.** El código de las sesiones anteriores, con todos los tests y el checklist en verde.
+
+**Qué estaba mal.** Dos cosas:
+- `/api/productos`, `/api/pedidos` y `/api/reportes` seguían montadas. La spec decía que se borraban al migrar F2 a F5, pero nadie volvió a hacerlo. Sin sesión, cualquiera podía listar los pedidos y cambiarles el estado con `PATCH /api/pedidos/:id/estado`, salteando el control de rol y las transiciones de F6.
+- El límite de login registraba el fallo después de comparar la contraseña. Con varias peticiones a la vez, todas pasaban el control antes de que se contara la primera.
+
+**Cómo se detectó.** Leyendo `src/app.ts` y el resolver de `login` contra la consigna. Después se escribieron los tests, que dieron rojo: las rutas respondían `200` y `201`, y los 12 logins simultáneos no respetaban el límite de 5.
+
+**Cómo se corrigió.** Primero se sumaron los criterios a las specs y después los tests. Se borraron las tres rutas, y el intento ahora se cuenta antes de comparar y se descuenta si el login es correcto.
+
+**Aprendizaje.** Un "se borra más adelante" sin tarea ni test se pierde. Y los tests que mandan las peticiones de a una no ven los problemas de concurrencia.
 
 ---
 
