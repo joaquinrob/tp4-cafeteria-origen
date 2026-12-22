@@ -1,18 +1,20 @@
 import fs from 'fs';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import request from 'supertest';
 import type { ApolloServer } from '@apollo/server';
 
+import app from '../../src/app';
 import * as db from '../../src/db';
 import { inicializarBase } from '../../src/inicializar';
 import * as pedidos from '../../src/services/pedidos.service';
 import type { Contexto } from '../../src/graphql/contexto';
 import type { Rol } from '../../src/tipos';
-import { codigoDeError, contextoDePrueba, crearServidorDePrueba, ejecutar } from '../apoyo/graphql';
+import { codigoDeError, contextoDePrueba, crearServidorDePrueba, ejecutar, postGraphql } from '../apoyo/graphql';
 
 /**
  * Falla 28 · Consultas costosas: maximo 10.000 objetos por operacion.
- * Spec: openspec/changes/falla-27-28-profundidad-y-costo (CA-9 a CA-12 y CA-22).
+ * Spec: openspec/changes/falla-27-28-profundidad-y-costo (CA-9 a CA-12, CA-22 y CA-24).
  */
 
 const MENSAJE = 'La consulta es demasiado costosa (máximo 10000).';
@@ -87,6 +89,13 @@ describe('Falla 28 · costo maximo por operacion', () => {
 
     const { rows } = await db.query<{ n: number }>('SELECT count(*)::int AS n FROM pedidos');
     expect(rows[0].n).toBe(1);
+  });
+
+  test('CA-24: por HTTP responde 429 y no 500', async () => {
+    const lista = 'pedidos { items { producto { nombre } } }';
+    const res = await postGraphql(request(app), `query Tres { a: ${lista} b: ${lista} c: ${lista} }`);
+    expect(res.status).toBe(429);
+    expect(codigoDeError(res.body)).toBe('TOO_MANY_REQUESTS');
   });
 });
 
