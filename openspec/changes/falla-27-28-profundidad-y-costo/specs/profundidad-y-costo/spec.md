@@ -125,6 +125,11 @@ máximo (`limit`, o el tamaño fijo de `design.md`). Los alias suman cada uno.
 - **Cuando** se calcula su costo
 - **Entonces** termina en menos de un segundo
 
+#### Scenario: CA-24 por HTTP el rechazo no parece una caída del servidor
+- **Dado** la app levantada con Supertest
+- **Cuando** se manda por `POST /graphql` una consulta de más de 10.000
+- **Entonces** responde HTTP 429, y no 500, con `TOO_MANY_REQUESTS` en `errors`
+
 ### Requirement: Paginación con un limit máximo de 100
 
 #### Scenario: CA-15 Query.pedidos sin limit trae hasta 100, como hoy
