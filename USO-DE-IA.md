@@ -9,6 +9,8 @@ Cada entrada cuenta qué se le pidió al agente, qué devolvió, qué estaba mal
 | 3 | García | F9: la lista blanca de `probarConexion` | No (falla 20 del TP4) |
 | 4 | Robles | F6: el SQL de la cola armado por partes | No (falla 3 del TP4) |
 | 5 | Robles | Frontend: el E2E del refresco de la barra | No |
+| 6 | Robles | Falla 28: el rechazo por costo respondia 500 | Sí (28) |
+| 7 | Robles | Falla 28: el valor por defecto de una variable esquivaba el costo | Sí (28) |
 
 ---
 
@@ -116,6 +118,42 @@ El checklist volvio a 37/37 sin tocar ningun test.
 Al redactar esta entrada se probo el test rompiendo la pantalla a proposito. Con un refresco de 10 minutos se pone en rojo, pero con uno de 20 segundos sigue en verde: `waitForResponse` espera hasta 30 segundos y mientras tanto el reloj sigue corriendo. O sea que detecta que falta el refresco, pero no que el intervalo este mal por unos segundos.
 
 **Aprendizaje.** La salida facil era sacar el control de `barra.js` para que el test pasara, y eso empeoraba la pantalla. Antes de tocar algo hay que entender cual de los dos esta mal.
+
+---
+
+## 6 · Falla 28: el rechazo por costo parecia una caida del servidor
+
+**Integrante:** Robles · **Spec:** `openspec/changes/falla-27-28-profundidad-y-costo` · **Falla:** 28
+
+**Que se le pidio.** El plugin que rechaza las operaciones de mas de 10.000 objetos con `TOO_MANY_REQUESTS`, con los tests ya en rojo.
+
+**Que devolvio.** Un plugin de Apollo que calcula el costo y tira el error antes de ejecutar la consulta.
+
+**Que estaba mal.** El codigo del error y el mensaje estaban bien, pero la respuesta salia con HTTP `500`: cuando un plugin corta antes de ejecutar, Apollo usa ese numero si no se le indica otro. Una consulta abusiva quedaba registrada como si se hubiera roto el servidor, y cualquiera podia llenar el monitoreo de alarmas falsas.
+
+**Como se detecto.** Mandando la consulta a mano en `localhost`. Los 102 tests de seguridad estaban en verde: los del costo usan `executeOperation`, que no pasa por HTTP y no ve el codigo de estado.
+
+**Como se corrigio.** Primero se agrego el CA-24 a la spec, despues su test con Supertest, que fallo con `expected 500 to be 429`, y recien ahi se le puso el `429` al error.
+
+**Aprendizaje.** Un test que llama directo al resolver no ve lo que recibe el cliente. Para las defensas conviene tener al menos un test por HTTP, y probarlas a mano igual.
+
+---
+
+## 7 · Falla 28: el limite de costo se podia esquivar con una variable
+
+**Integrante:** Robles · **Spec:** `openspec/changes/falla-27-28-profundidad-y-costo` · **Falla:** 28
+
+**Que se le pidio.** Implementar el calculo del costo a partir de la spec, que tambien se habia escrito con el agente.
+
+**Que devolvio.** La spec decia que, si la variable del `limit` no viene en la peticion, se usa el valor por defecto del esquema, que en `Mesa.pedidos` es 20.
+
+**Que estaba mal.** Una operacion puede declarar su propio valor por defecto: `query Cara($limit: Int = 100)`. Sin mandar variables, el calculo contaba 20 y el servidor ejecutaba con 100. Con dos listas anidadas, algo de costo 10.202 se contaba como 442 y pasaba.
+
+**Como se detecto.** Revisando la spec contra las reglas de GraphQL antes de escribir los tests. Los criterios que habia no lo cubrian.
+
+**Como se corrigio.** Se corrigio el CA-10 en su propio commit y se agrego el caso al test. Para confirmar que lo detecta, se saco esa parte del codigo en una copia: el test se puso en rojo.
+
+**Aprendizaje.** Cuando la spec y el codigo salen del mismo lugar, los dos pueden tener el mismo agujero y los tests quedan en verde. La spec se revisa pensando como la esquivaria alguien.
 
 ---
 

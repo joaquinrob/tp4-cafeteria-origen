@@ -11,6 +11,7 @@ contra las fallas propias de GraphQL (25 a 32).
 
 - **Specs:** el grupo usa **OpenSpec**. Hay una carpeta por funcionalidad en [`openspec/changes/`](openspec/changes).
 - **Seguridad en GraphQL:** [`SEGURIDAD-GRAPHQL.md`](SEGURIDAD-GRAPHQL.md).
+- **REST vs. GraphQL:** [`REST-VS-GRAPHQL.md`](REST-VS-GRAPHQL.md).
 - **Uso de agentes:** las reglas estan en [`AGENTS.md`](AGENTS.md) y la bitacora en [`USO-DE-IA.md`](USO-DE-IA.md).
 - **Correcciones del TP4:** [`INFORME.md`](INFORME.md).
 
@@ -123,7 +124,7 @@ recrear todo con `docker compose down -v && docker compose up -d --build`
 │   │   ├── resolvers/          # un archivo por tipo
 │   │   ├── contexto.ts         # usuario de la sesion y loaders
 │   │   ├── loaders.ts          # DataLoader
-│   │   └── seguridad.ts        # alias y formatError
+│   │   └── seguridad.ts        # alias, profundidad, costo y formatError
 │   ├── middleware/             # sesion, auth, CSRF, errores
 │   ├── services/               # logica de negocio y SQL
 │   ├── routes/                 # rutas REST que quedan
@@ -131,7 +132,10 @@ recrear todo con `docker compose down -v && docker compose up -d --build`
 ├── tests/
 │   ├── unit/ resolvers/ integracion/ seguridad/
 │   └── e2e/                    # Playwright
-└── scripts/check-security.ts   # checklist de seguridad
+├── scripts/check-security.ts   # checklist de seguridad
+├── SEGURIDAD-GRAPHQL.md        # fallas 25 a 32
+├── REST-VS-GRAPHQL.md          # que se gano y que se perdio
+└── USO-DE-IA.md                # bitacora
 ```
 
 ---
@@ -190,8 +194,8 @@ type ItemPedido {
 type Mesa {
   id: ID!
   numero: Int!
-  "Solo personal (BARISTA, MOZO, ADMIN). Ver falla 30."
-  pedidos(estado: EstadoPedido): [Pedido!]!
+  "Solo personal (BARISTA, MOZO, ADMIN). Del más nuevo al más viejo. limit de 1 a 100."
+  pedidos(estado: EstadoPedido, limit: Int = 20, offset: Int = 0): [Pedido!]!
 }
 
 type Pedido {
@@ -247,9 +251,10 @@ type Query {
   producto(id: ID!): Producto
   "Público: conocer el id alcanza."
   pedido(id: ID!): Pedido
-  "BARISTA, MOZO, ADMIN."
-  pedidos(mesaId: Int, estado: EstadoPedido): [Pedido!]!
-  resenas: [Resena!]!
+  "BARISTA, MOZO, ADMIN. Del más viejo al más nuevo. limit de 1 a 100."
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int = 100, offset: Int = 0): [Pedido!]!
+  "De la más nueva a la más vieja. limit de 1 a 100."
+  resenas(limit: Int = 20, offset: Int = 0): [Resena!]!
   "ADMIN."
   reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]!
   "ADMIN."
@@ -332,7 +337,7 @@ Los errores vienen en `errors[]`, con un mensaje para mostrar y un codigo en `ex
 | `NOT_FOUND` | Lo que se quiere modificar no existe |
 | `UNAUTHENTICATED` | Hace falta sesion, o el login es incorrecto |
 | `FORBIDDEN` | Hay sesion, pero el rol no alcanza |
-| `TOO_MANY_REQUESTS` | Demasiados intentos de login |
+| `TOO_MANY_REQUESTS` | Demasiados intentos de login, o una consulta demasiado costosa |
 | `INTERNAL_SERVER_ERROR` | Error no previsto, con mensaje generico |
 
 ### Reglas de negocio
@@ -481,7 +486,9 @@ Specs en `openspec/changes/` (`f1-endpoint-unico`, `f8-sesion`, `f9-administraci
 
 - Toda la API va por `POST /graphql` con `Content-Type: application/json`. Cualquier otro método responde `405`.
 - No hay Sandbox, no se aceptan arreglos de operaciones (batching) y el body tiene un máximo de 100 KB (`413`, `PAYLOAD_TOO_LARGE`).
-- Más de 10 alias en una operación: `GRAPHQL_VALIDATION_FAILED`.
+- Más de 10 alias o más de 6 niveles de profundidad en una operación: `GRAPHQL_VALIDATION_FAILED`.
+- Una operación que puede devolver más de 10.000 objetos: `429`, `TOO_MANY_REQUESTS`.
+- `pedidos`, `resenas` y `Mesa.pedidos` se paginan con `limit` (de 1 a 100) y `offset` (hasta 10.000). Fuera de rango: `BAD_USER_INPUT`.
 - Con `NODE_ENV=production` la introspección está cerrada y los errores no sugieren nombres de campos.
 - Quedan tres rutas REST: `GET /api/salud`, `GET /api/csrf-token` y `POST /api/admin/imagenes` (solo ADMIN, con token CSRF). Productos, pedidos y reportes siguen en REST hasta que se migren F2 a F5.
 
