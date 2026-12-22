@@ -1,72 +1,57 @@
 import { test, beforeAll, describe } from 'vitest';
 import assert from 'node:assert/strict';
-import { agente, prepararBase, postConToken, productoPorNombre } from '../apoyo/rest';
+import { agente, crearUsuarioDePrueba, login, prepararBase, productoPorNombre, type Agente } from '../apoyo/rest';
+import { postGraphql } from '../apoyo/graphql';
+
+/**
+ * El unico reporte del esquema es reportePorOrigen (F7). Los REST de
+ * facturacion total, cantidad vendida y mas vendido no se migran: no tienen
+ * operacion en GraphQL y ninguna pantalla los usa.
+ */
+
+interface Fila {
+  origen: string;
+  unidades: number;
+  facturado: number;
+}
 
 describe('Reportes', () => {
+  let admin: Agente;
+
+  async function reporte(): Promise<Fila[]> {
+    const res = await postGraphql(admin, 'query R { reportePorOrigen { origen unidades facturado } }');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.errors, undefined);
+    return res.body.data.reportePorOrigen;
+  }
+
   beforeAll(async () => {
     await prepararBase();
+    await crearUsuarioDePrueba('admin_reportes', 'Clave_De_Prueba_1!', 'admin');
+    admin = agente();
+    await login(admin, 'admin_reportes', 'Clave_De_Prueba_1!');
   });
 
-  test('GET /api/reportes/facturacion devuelve el total facturado', async () => {
-    const res = await agente().get('/api/reportes/facturacion');
-    assert.equal(res.status, 200);
-    assert.equal(typeof Number(res.body.facturado), 'number');
-    assert.equal(typeof Number(res.body.pedidos), 'number');
-  });
-
-  test('la facturación crece al crear un pedido', async () => {
+  test('la facturación de un origen crece al crear un pedido', async () => {
+    const deBrasil = (filas: Fila[]) => filas.find((f) => f.origen === 'Brasil') ?? { unidades: 0, facturado: 0 };
     const brasil = await productoPorNombre('Espresso Pocillo Brasil'); // $5020
-    const antes = await agente().get('/api/reportes/facturacion');
+    const antes = deBrasil(await reporte());
 
-    const pedido = await postConToken(agente(), '/api/pedidos', {
-      mesa: '9',
-      cliente: 'Test',
-      items: [{ productoId: brasil.id, cantidad: 2 }],
-    });
-
-    assert.equal(pedido.status, 201, `el pedido no se creó (status ${pedido.status})`);
-    assert.equal(
-      Number(pedido.body.total),
-      5020 * 2,
-      `el total del pedido está mal calculado (${pedido.body.total})`
+    const pedido = await postGraphql(
+      agente(),
+      'mutation C($input: NuevoPedidoInput!) { crearPedido(input: $input) { total } }',
+      { input: { mesaId: 9, items: [{ productoId: brasil.id, cantidad: 2 }] } }
     );
+    assert.equal(pedido.body.data.crearPedido.total, 5020 * 2);
 
-    const despues = await agente().get('/api/reportes/facturacion');
-    const antesTotal = Number(antes.body.facturado);
-    const despuesTotal = Number(despues.body.facturado);
-
-    // Si la base tiene algún pedido corrupto (total `NaN`, typicalo de haber
-    // explotado la validación a mano antes de corregirla), cualquier `SUM`
-    // devuelve `NaN` y la comparación no tiene sentido. En ese caso el pedido
-    // que este test acaba de crear ya quedó verificado arriba.
-    // Para limpiar la base: `docker compose down -v && docker compose up -d`.
-    if (!Number.isFinite(antesTotal) || !Number.isFinite(despuesTotal)) return;
-
-    assert.ok(
-      despuesTotal >= antesTotal + 5020 * 2,
-      'la facturación no puede bajar al crear un pedido'
-    );
+    const despues = deBrasil(await reporte());
+    assert.equal(despues.unidades, antes.unidades + 2);
+    assert.equal(despues.facturado, antes.facturado + 5020 * 2);
   });
 
-  test('GET /api/reportes/cantidad-vendida agrupa por tipo', async () => {
-    const res = await agente().get('/api/reportes/cantidad-vendida');
-    assert.equal(res.status, 200);
-    assert.equal(typeof res.body.cantidadVendida, 'object');
-  });
-
-  test('GET /api/reportes/mas-vendido devuelve el producto más vendido', async () => {
-    const res = await agente().get('/api/reportes/mas-vendido');
-    assert.equal(res.status, 200);
-    if (res.body.producto) {
-      assert.ok(res.body.producto.nombre);
-      assert.ok(Number(res.body.producto.unidades) >= 0);
-    }
-  });
-
-  test('GET /api/reportes/ventas-por-variedad filtra por origen', async () => {
-    const res = await agente().get('/api/reportes/ventas-por-variedad?variedad=Brasil');
-    assert.equal(res.status, 200);
-    assert.ok(Array.isArray(res.body.ventas));
+  test('el reporte agrupa por origen: una fila por cada uno', async () => {
+    const origenes = (await reporte()).map((f) => f.origen);
+    assert.equal(new Set(origenes).size, origenes.length);
   });
 });
 

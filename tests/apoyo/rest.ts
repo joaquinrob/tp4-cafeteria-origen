@@ -4,15 +4,12 @@ import bcrypt from 'bcryptjs';
 import app from '../../src/app';
 import * as db from '../../src/db';
 import { inicializarBase } from '../../src/inicializar';
-import type { ProductoConPrecio, Rol } from '../../src/tipos';
+import type { Rol } from '../../src/tipos';
 
 export { app };
 
 /** Agente de supertest (conserva las cookies entre peticiones). */
 export type Agente = ReturnType<typeof request.agent>;
-
-/** Cuerpo JSON de una petición. */
-type Cuerpo = Record<string, unknown>;
 
 // El pool de PostgreSQL mantiene clientes abiertos: sin cerrarlos, el proceso
 // de test queda esperando y la corrida tarda minutos. Se cierra al terminar.
@@ -27,10 +24,7 @@ afterAll(async () => {
  * catálogo, los pedidos y el login. Deben quedar en verde ANTES de las
  * correcciones de seguridad y seguir en verde DESPUÉS de ellas.
  *
- * Para que no se rompan al agregar un token anti-CSRF, el helper busca el
- * token si la aplicación ya lo expone y lo manda; si no existe, sigue
- * adelante. Lo mismo con el rate limiting: se hacen pocos intentos fallidos
- * para no chocar con el límite.
+ * Se hacen pocos logins fallidos para no chocar con el rate limiting.
  */
 
 /** Prepara la base de datos (crea las tablas y carga los datos iniciales). */
@@ -41,60 +35,6 @@ export async function prepararBase(): Promise<void> {
 /** Agente que conserva la cookie de sesión entre peticiones. */
 export function agente(): Agente {
   return request.agent(app);
-}
-
-/**
- * Devuelve el token anti-CSRF si la aplicación lo expone.
- * Antes de las correcciones devuelve null (no hay token).
- *
- * Se prueban varias rutas posibles porque cada grupo puede llamarle distinto
- * al endpoint (por ejemplo /api/csrf-token o /api/auth/csrf-token).
- */
-export async function tokenCsrf(agenteHttp: Agente): Promise<string | null> {
-  const rutas = ['/api/csrf-token', '/api/auth/csrf-token', '/api/auth/csrf', '/api/csrf'];
-  for (const ruta of rutas) {
-    try {
-      const res = await agenteHttp.get(ruta);
-      if (res.status === 200 && res.body) {
-        if (res.body.token) return res.body.token;
-        if (res.body.csrfToken) return res.body.csrfToken;
-      }
-    } catch (err) {
-      /* esa ruta no existe: la app todavía no expone el token */
-    }
-  }
-  return null;
-}
-
-/** POST con token anti-CSRF si existe. */
-export async function postConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.post(url).send(payload);
-}
-
-/** PUT con token anti-CSRF si existe. */
-export async function putConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.put(url).send(payload);
-}
-
-/** PATCH con token anti-CSRF si existe. */
-export async function patchConToken(agenteHttp: Agente, url: string, cuerpo?: Cuerpo) {
-  const token = await tokenCsrf(agenteHttp);
-  const payload: Cuerpo = Object.assign({}, cuerpo || {});
-  if (token) payload._csrf = token;
-  return agenteHttp.patch(url).send(payload);
-}
-
-/** DELETE con token anti-CSRF si existe. */
-export async function deleteConToken(agenteHttp: Agente, url: string) {
-  const token = await tokenCsrf(agenteHttp);
-  const urlConToken = token ? `${url}?_csrf=${encodeURIComponent(token)}` : url;
-  return agenteHttp.delete(urlConToken);
 }
 
 /** Mutacion de login (F8). La sesion es la misma cookie `sid` que usan las rutas REST. */
@@ -117,9 +57,12 @@ export async function login(agenteHttp: Agente, username: string, password: stri
  * Busca un producto del catálogo por nombre y devuelve su id y su precio.
  * Se usa en los tests para no depender de los ids concretos.
  */
-export async function productoPorNombre(nombre: string): Promise<ProductoConPrecio> {
-  const res = await agente().get('/api/productos');
-  const productos: ProductoConPrecio[] = res.body.productos || [];
+export async function productoPorNombre(nombre: string): Promise<{ id: string; nombre: string; precio: number }> {
+  const res = await agente()
+    .post('/graphql')
+    .set('Content-Type', 'application/json')
+    .send({ query: 'query Productos { productos { id nombre precio } }' });
+  const productos: { id: string; nombre: string; precio: number }[] = res.body.data?.productos ?? [];
   const encontrado = productos.find((p) => p.nombre === nombre);
   if (!encontrado) throw new Error(`El producto "${nombre}" no está en el catálogo`);
   return encontrado;
