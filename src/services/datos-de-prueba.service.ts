@@ -1,6 +1,7 @@
 import * as db from '../db';
 import { inicializarBase, USUARIOS_INICIALES } from '../inicializar';
 import { sesiones } from '../middleware/sesion';
+import { reiniciarLimiteLogin } from './limite-login.service';
 import * as pedidos from './pedidos.service';
 
 /**
@@ -18,7 +19,7 @@ function exigirEntornoDeTest(): void {
   if (!esEntornoDeTest()) throw new Error('resetear y sembrar solo existen con NODE_ENV=test');
 }
 
-/** Borra pedidos y resenas, restaura los roles iniciales y cierra las sesiones. */
+/** Borra pedidos y resenas, restaura los roles, cierra las sesiones y olvida los intentos de login. */
 export async function resetear(): Promise<void> {
   exigirEntornoDeTest();
   await db.query('DELETE FROM pedido_items');
@@ -28,6 +29,7 @@ export async function resetear(): Promise<void> {
     await db.query('UPDATE usuarios SET rol = $1 WHERE username = $2', [usuario.rol, usuario.username]);
   }
   sesiones.clear();
+  reiniciarLimiteLogin();
 }
 
 async function idDeProducto(nombre: string): Promise<number> {

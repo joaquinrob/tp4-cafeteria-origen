@@ -19,8 +19,9 @@ prueban esas rutas: hay que migrarlos, no borrarlos.
   archivo, 2 MB, nombre generado por el servidor), rol ADMIN y token CSRF.
   Las operaciones de productos y de cambio de contrasena del panel REST no
   estan en el esquema del TP final y se eliminan.
-- Siguen sin cambios `GET /api/salud`, `GET /api/csrf-token` y las rutas REST
-  de productos, pedidos y reportes, que se eliminan cuando se migren F2 a F5.
+- Siguen sin cambios `GET /api/salud` y `GET /api/csrf-token`.
+- Con F2 a F5 migradas se eliminan tambien `productos.routes.ts`,
+  `pedidos.routes.ts` y `reportes.routes.ts` (CA-13). Los servicios se conservan.
 - Los tests del TP4 que usaban las rutas eliminadas pasan a GraphQL.
 - `check:security` apunta los controles de esas rutas a los archivos nuevos,
   sin aflojar ninguno.

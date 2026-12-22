@@ -93,6 +93,20 @@ llega a correr. Cada `login` que si se ejecuta cuenta como un intento.
 - **Cuando** inicia sesion desde otra IP con la contrasena correcta
 - **Entonces** el login funciona
 
+#### Scenario: CA-20 peticiones simultaneas
+El intento se cuenta antes de comparar la contrasena (bcrypt es asincronico) y
+se descuenta si el login es correcto. Si se contara despues, muchas peticiones a
+la vez pasarian el control antes de que se registre el primer fallo.
+
+- **Dado** una cuenta sin fallos
+- **Cuando** llegan 12 `login` a la vez, en peticiones distintas, con contrasenas equivocadas
+- **Entonces** 5 reciben `UNAUTHENTICATED` y los otros 7 `TOO_MANY_REQUESTS`
+
+#### Scenario: CA-21 los logins correctos no cuentan
+- **Dado** una cuenta sin fallos
+- **Cuando** inicia sesion bien 6 veces seguidas desde la misma IP
+- **Entonces** las 6 funcionan
+
 ### Requirement: Cerrar sesion y consultar el usuario actual
 
 #### Scenario: CA-13 yo sin sesion

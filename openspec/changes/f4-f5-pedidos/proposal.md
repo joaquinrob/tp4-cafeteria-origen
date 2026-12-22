@@ -29,8 +29,8 @@ productos.
 - **Límites compartidos:** `MAX_ITEMS_PEDIDO` baja de 50 a 20 y `MAX_CANTIDAD_ITEM` de
   100 a 20 en `src/validacion.ts`. Así las rutas REST, mientras existan, no permiten
   saltear el límite de GraphQL.
-- **Pedido inexistente:** `pedido(id)` devuelve `null`, igual que `producto(id)`. El
-  esquema ya lo declara opcional.
+- **Pedido inexistente:** `pedido(id)` devuelve `NOT_FOUND`, como pide la tabla de
+  errores de la consigna. Solo `producto(id)` devuelve `null` sin error (F2).
 - **Producto repetido:** dos ítems con el mismo producto quedan como dos renglones; el
   límite de 20 es por renglón.
 

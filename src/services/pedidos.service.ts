@@ -140,8 +140,8 @@ export async function crearDesdeMesa(datos: { mesaId: number | null; items: Item
 
 /**
  * Crea un pedido a partir de una lista de items { productoId, cantidad }.
- * Total = suma de calcularPrecio(producto) x cantidad. La usan la ruta REST
- * (mientras exista), `sembrar` y los tests; conserva su validación y sus mensajes.
+ * Total = suma de calcularPrecio(producto) x cantidad. La usan `sembrar` y
+ * los tests; conserva su validación y sus mensajes.
  */
 export async function crear(datos: Partial<NuevoPedido>): Promise<PedidoConItems | null> {
   const resultado = await registrar(validarPedido(datos || {}));

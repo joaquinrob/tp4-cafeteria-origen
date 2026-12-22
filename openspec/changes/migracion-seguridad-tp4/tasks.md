@@ -8,3 +8,5 @@
   - Test: `tests/seguridad/tp4.test.ts`, `login.test.ts`, `fuerza-bruta.test.ts`, `tests/integracion/auth.test.ts`
 - [x] 4. `check:security` sobre los archivos nuevos (CA-12)
   - Test: `npm run check:security`
+- [x] 5. Rutas REST de productos, pedidos y reportes eliminadas (CA-13)
+  - Test: `tests/seguridad/rutas-rest.test.ts`

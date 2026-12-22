@@ -129,7 +129,7 @@ recrear todo con `docker compose down -v && docker compose up -d --build`
 │   │   └── seguridad.ts        # alias, profundidad, costo y formatError
 │   ├── middleware/             # sesion, auth, CSRF, errores
 │   ├── services/               # logica de negocio y SQL
-│   ├── routes/                 # rutas REST que quedan
+│   ├── routes/                 # unica ruta REST del panel: subir imagenes
 │   └── public/                 # sitio, panel y pantalla de la barra
 ├── tests/
 │   ├── unit/ resolvers/ integracion/ seguridad/
@@ -327,7 +327,7 @@ query Pedido($id: ID!) {
 - Variables de `CrearPedido`: `{ "input": { "mesaId": 4, "items": [ { "productoId": "5", "cantidad": 2 }, { "productoId": "19", "cantidad": 1 } ] } }`. El total es `17220`.
 - Sin `mesaId`, el pedido es para retirar en la barra y `mesa` viene en `null`.
 - De 1 a 20 items, con cantidad entera de 1 a 20. Si no, o si la mesa o el producto no existen, devuelve `BAD_USER_INPUT`.
-- Variables de `Pedido`: `{ "id": "1" }`. No hace falta sesion: con saber el id alcanza.
+- Variables de `Pedido`: `{ "id": "1" }`. No hace falta sesion: con saber el id alcanza. Si el pedido no existe, devuelve `NOT_FOUND`.
 
 ### Errores
 
@@ -336,7 +336,7 @@ Los errores vienen en `errors[]`, con un mensaje para mostrar y un codigo en `ex
 | Codigo | Cuando |
 |---|---|
 | `BAD_USER_INPUT` | La entrada es invalida |
-| `NOT_FOUND` | Lo que se quiere modificar no existe |
+| `NOT_FOUND` | El pedido o el usuario buscado por id no existe (`producto(id)` devuelve `null`) |
 | `UNAUTHENTICATED` | Hace falta sesion, o el login es incorrecto |
 | `FORBIDDEN` | Hay sesion, pero el rol no alcanza |
 | `TOO_MANY_REQUESTS` | Demasiados intentos de login, o una consulta demasiado costosa |
@@ -366,23 +366,23 @@ La tabla es un resumen; el **inventario detallado con archivo y línea** está e
 | 2 | **Inyección SQL** en los filtros del catálogo | `services/catalogo.service.ts` | SQLI-01/02 |
 | 3 | **Inyección SQL** en el filtro por mesa | `services/pedidos.service.ts` | SQLI-01/02 |
 | 4 | **Inyección SQL** en el reporte por origen | `services/reportes.service.ts` | SQLI-01/02 |
-| 5 | **XSS reflejado** en el buscador y en los mensajes de error | `public/js/app.js`, `routes/` | XSS-01/02 |
+| 5 | **XSS reflejado** en el buscador y en los mensajes de error | `public/js/app.js`, `graphql/seguridad.ts` | XSS-01/02 |
 | 6 | **XSS almacenado** en las reseñas | `public/js/app.js` | XSS-01/02 |
 | 7 | **XSS de DOM** en el panel | `public/js/admin.js` | XSS-01 |
-| 8 | **CSRF** en todos los formularios que cambian estado | `routes/` | CSRF-01/02 |
+| 8 | **CSRF** en todos los formularios que cambian estado | `graphql/servidor.ts`, `middleware/csrf.ts` | CSRF-01/02 |
 | 9 | **Validación débil**: cantidades negativas, sin límites | `services/pedidos.service.ts` | VAL-01/02/03 |
 | 10 | **Subida de archivos sin restricciones** (ni extensión, ni MIME, ni tamaño) | `routes/admin.routes.ts` | VAL-04/05 |
 | 11 | **Contraseñas en texto plano** | `services/usuarios.service.ts`, `inicializar.ts` | AUTH-01/02/03 |
-| 12 | **Sin protección contra fuerza bruta** | `routes/auth.routes.ts` | AUTH-04 |
+| 12 | **Sin protección contra fuerza bruta** | `services/limite-login.service.ts` | AUTH-04 |
 | 13 | **Cookie de sesión sin HttpOnly/Secure/SameSite** | `middleware/sesion.ts` | AUTH-05/06 |
 | 14 | **ID de sesión predecible** (contador) | `middleware/sesion.ts` | AUTH-07/08 |
 | 15 | **Sesiones que nunca expiran** | `middleware/sesion.ts` | AUTH-09/10 |
-| 16 | **Logout que no invalida la sesión en el servidor** | `routes/auth.routes.ts` | AUTH-11 |
-| 17 | **Enumeración de usuarios** en el login | `routes/auth.routes.ts` | AUTH-12 |
-| 18 | **Autorización ausente**: cualquier usuario entra al panel | `routes/admin.routes.ts` | AUTH-14 |
-| 19 | **Escalada de privilegios**: cualquiera se cambia el rol a admin | `routes/admin.routes.ts` | AUTH-15 |
-| 20 | **Inyección de comandos** en "probar conexión" | `routes/admin.routes.ts` | CMD-01/02/03 |
-| 21 | **Exposición de secretos** por `/api/_diagnostico` | `routes/debug.routes.ts` | CFG-03/04 |
+| 16 | **Logout que no invalida la sesión en el servidor** | `graphql/contexto.ts` | AUTH-11 |
+| 17 | **Enumeración de usuarios** en el login | `graphql/resolvers/usuario.ts` | AUTH-12 |
+| 18 | **Autorización ausente**: cualquier usuario entra al panel | `graphql/autorizacion.ts` y cada resolver | AUTH-14 |
+| 19 | **Escalada de privilegios**: cualquiera se cambia el rol a admin | `graphql/resolvers/usuario.ts` | AUTH-15 |
+| 20 | **Inyección de comandos** en "probar conexión" | `graphql/resolvers/reporte.ts`, `services/conexion.service.ts` | CMD-01/02/03 |
+| 21 | **Exposición de secretos** por `/api/_diagnostico` | eliminado | CFG-03/04 |
 | 22 | **Stack traces al cliente** | `middleware/errores.ts` | VAL-06 |
 | 23 | **Sin cabeceras de seguridad** (helmet, CSP) | `app.ts` | XSS-03 / CFG-01 |
 | 24 | **Base de datos sin contraseña y con el superusuario** | `docker-compose.yml` | SQLI-03/05 |
@@ -477,7 +477,7 @@ npx playwright install chromium   # una sola vez
 npm run test:e2e
 ```
 
-Para usar el Chrome ya instalado en vez de descargar Chromium: `E2E_CANAL=chrome npm run test:e2e`.
+Para usar un navegador ya instalado en vez de descargar Chromium: `E2E_CANAL=chrome npm run test:e2e` (o `msedge`). En PowerShell: `$env:E2E_CANAL='msedge'; npm run test:e2e`.
 El servidor de los E2E arranca solo, en el puerto 3100, con `NODE_ENV=test` y la base en memoria.
 
 ## 9. API GraphQL · endpoint, sesión y administración
@@ -492,7 +492,7 @@ Specs en `openspec/changes/` (`f1-endpoint-unico`, `f8-sesion`, `f9-administraci
 - Una operación que puede devolver más de 10.000 objetos: `429`, `TOO_MANY_REQUESTS`.
 - `pedidos`, `resenas` y `Mesa.pedidos` se paginan con `limit` (de 1 a 100) y `offset` (hasta 10.000). Fuera de rango: `BAD_USER_INPUT`.
 - Con `NODE_ENV=production` la introspección está cerrada y los errores no sugieren nombres de campos.
-- Quedan tres rutas REST: `GET /api/salud`, `GET /api/csrf-token` y `POST /api/admin/imagenes` (solo ADMIN, con token CSRF). Productos, pedidos y reportes siguen en REST hasta que se migren F2 a F5.
+- Quedan tres rutas REST: `GET /api/salud`, `GET /api/csrf-token` y `POST /api/admin/imagenes` (solo ADMIN, con token CSRF). El token existe solo para esa subida; todo lo demás va por `/graphql`.
 
 ### Sesión (F8)
 

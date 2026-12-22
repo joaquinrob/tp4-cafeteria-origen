@@ -9,6 +9,10 @@
  * Ventana deslizante de 15 minutos: 5 fallos por IP + usuario y 30 por IP.
  * Los logins correctos no cuentan.
  *
+ * El resolver registra el fallo ANTES de comparar la contrasena y lo anula si
+ * el login es correcto: asi muchas peticiones simultaneas no pasan el control
+ * antes de que se cuente la primera (CA-20 de F8).
+ *
  * El contador vive en memoria del proceso. Con varias instancias del servidor
  * haria falta guardarlo en un almacenamiento compartido (por ejemplo Redis).
  */
@@ -45,6 +49,12 @@ export function registrarFallo(ip: string, usuario: string): void {
   const cuenta = claveCuenta(ip, usuario);
   fallosPorCuenta.set(cuenta, [...vigentes(fallosPorCuenta, cuenta), ahora]);
   fallosPorIp.set(ip, [...vigentes(fallosPorIp, ip), ahora]);
+}
+
+/** Descuenta el ultimo fallo registrado: el intento termino siendo correcto. */
+export function anularFallo(ip: string, usuario: string): void {
+  fallosPorCuenta.get(claveCuenta(ip, usuario))?.pop();
+  fallosPorIp.get(ip)?.pop();
 }
 
 /** Borra todos los contadores (tests y `resetear` del entorno de test). */

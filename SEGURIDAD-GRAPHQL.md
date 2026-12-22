@@ -13,7 +13,7 @@ Una reflexión por falla, con este formato: **qué es**, **cómo se observa**, *
 | 31 | Mensajes que filtran el esquema | García | `openspec/changes/fallas-25-26-31` |
 | 32 | Tamaño de petición sin límite | García | `openspec/changes/f1-endpoint-unico` |
 
-> **Antes de entregar:** los pasos de "Cómo se observa" son los que hay que repetir a mano en `localhost`. Quien lo haga anota en cada falla la fecha y lo que vio (por ejemplo, el texto exacto del error o una captura de las DevTools).
+> Las observaciones de las fallas 25, 26, 29, 31 y 32 se hicieron con Claude Code, comparando esta versión con una copia local sin las defensas. Los pasos de "Cómo se observa" permiten repetirlas a mano.
 
 ---
 
@@ -25,6 +25,10 @@ Una reflexión por falla, con este formato: **qué es**, **cómo se observa**, *
 1. Levantar la app con `NODE_ENV=production` (por ejemplo, cambiándolo en `docker-compose.yml`).
 2. En la consola de las DevTools, sobre `http://localhost:8080`, mandar con `fetch` un `POST /graphql` con `{"query":"{ __schema { types { name } } }"}` y `Content-Type: application/json`.
 3. Sin la corrección, la respuesta lista todos los tipos y campos. Con la corrección responde `GRAPHQL_VALIDATION_FAILED`.
+
+**Qué se observó.** El 22/12/2026, en `localhost` y con `NODE_ENV=production`, mandando la misma petición una vez a cada versión:
+- Sin la corrección: `200` con la lista completa de mutaciones, incluidas `cambiarRol` y `probarConexion`.
+- Con la corrección: `400`, `GRAPHQL_VALIDATION_FAILED`, "GraphQL introspection is not allowed by Apollo Server...".
 
 **Cómo se corrigió.** En `src/graphql/servidor.ts`, `introspection: !enProduccion`. Además, el Sandbox de Apollo está deshabilitado en todos los entornos (`ApolloServerPluginLandingPageDisabled`) y `/graphql` solo acepta `POST` (F1). En desarrollo y test la introspección sigue abierta porque la usan las herramientas.
 
@@ -42,13 +46,17 @@ Una reflexión por falla, con este formato: **qué es**, **cómo se observa**, *
 1. Desde la consola de las DevTools, mandar una operación con 11 `login` con alias, mismo usuario y contraseñas distintas.
 2. Sin la corrección, se ejecutan los intentos y el contador por petición avanza una sola vez. Con la corrección, la operación responde `GRAPHQL_VALIDATION_FAILED` con el mensaje "La operacion tiene demasiados alias (maximo 10)." y no se ejecuta ningún `login`.
 
+**Qué se observó.** El 22/12/2026, en `localhost` y con `NODE_ENV=production`, mandando la misma petición una vez a cada versión:
+- Sin la corrección: `200` con un solo `UNAUTHENTICATED`, en el alias `a0`: la operación llega al resolver y prueba una contraseña.
+- Con la corrección: `400`, `GRAPHQL_VALIDATION_FAILED`, "La operacion tiene demasiados alias (maximo 10).". No se prueba ninguna.
+
 **Cómo se corrigió.** Hay dos defensas:
 - **Límite de alias:** la regla de validación `limiteDeAlias` (`src/graphql/seguridad.ts`) rechaza los documentos con más de 10 alias antes de ejecutar nada.
-- **Límite contado por intento:** `src/services/limite-login.service.ts` es el que llama el resolver de `login`, una vez por cada intento ejecutado (5 fallos por cuenta y 30 por IP en 15 minutos).
+- **Límite contado por intento:** `src/services/limite-login.service.ts` es el que llama el resolver de `login`, una vez por cada intento ejecutado (5 fallos por cuenta y 30 por IP en 15 minutos). El intento se cuenta antes de comparar la contraseña, para que muchas peticiones simultáneas no pasen el control a la vez (CA-20 de F8).
 
 Un detalle que apareció en TDD: como `login` devuelve `Usuario!`, la ejecución se corta en el primer `login` que falla, así que con alias cada envío prueba a lo sumo una contraseña equivocada. Hubo que corregir el CA-10 de la spec de F8 (commit `spec: corrige CA-10 de F8`).
 
-**Qué test la cubre.** `tests/unit/limite-alias.test.ts`, `tests/seguridad/alias.test.ts` (CA-9: 11 alias no cuentan ningún intento) y `tests/resolvers/sesion.test.ts` (CA-8 a CA-12).
+**Qué test la cubre.** `tests/unit/limite-alias.test.ts`, `tests/seguridad/alias.test.ts` (CA-9: 11 alias no cuentan ningún intento) y `tests/resolvers/sesion.test.ts` (CA-8 a CA-12) y `tests/seguridad/fuerza-bruta.test.ts` (CA-20).
 
 **En un proyecto real.** El contador vive en la memoria del proceso: con varias instancias detrás de un balanceador, cada una tendría el suyo. Habría que guardarlo en un almacenamiento compartido (Redis) y sumar bloqueo progresivo o CAPTCHA después de varios fallos.
 
@@ -104,6 +112,10 @@ La primera version rechazaba bien pero respondia `500`, como si se hubiera caido
 1. Desde la consola de las DevTools, mandar un `POST /graphql` cuyo body sea un arreglo: `[{"query":"{ __typename }"},{"query":"{ __typename }"}]`.
 2. Con el batching habilitado, la respuesta es un arreglo con dos resultados. Con la corrección responde `400`.
 
+**Qué se observó.** El 22/12/2026, en `localhost` y con `NODE_ENV=production`, mandando la misma petición una vez a cada versión:
+- Sin la corrección: `200` con un arreglo de dos resultados.
+- Con la corrección: `400`, `BAD_REQUEST`, "Operation batching disabled.".
+
 **Cómo se corrigió.** `allowBatchedHttpRequests: false` en `src/graphql/servidor.ts`, puesto en forma explícita aunque sea el valor por defecto de Apollo 4, para que una actualización o un cambio de configuración no lo reabra sin que falle un test.
 
 **Qué test la cubre.** `tests/seguridad/batching.test.ts` (CA-6 y CA-7: 500 `login` en un arreglo no cuentan ningún intento).
@@ -142,6 +154,10 @@ La respuesta trajo los 4 pedidos de la mesa, con el total y los productos de los
 1. Con `NODE_ENV=production`, mandar desde la consola `{"query":"mutation M { cambiarRo }"}`.
 2. Sin la corrección, el mensaje sugiere `cambiarRol`. Con la corrección, el mensaje solo dice que el campo no existe.
 
+**Qué se observó.** El 22/12/2026, en `localhost` y con `NODE_ENV=production`, mandando la misma petición una vez a cada versión:
+- Sin la corrección: `Cannot query field "cambiarRo" on type "Mutation". Did you mean "cambiarRol"?`
+- Con la corrección: `Cannot query field "cambiarRo" on type "Mutation".`
+
 **Cómo se corrigió.** `hideSchemaDetailsFromClientErrors: enProduccion` en `src/graphql/servidor.ts`. En desarrollo las sugerencias se mantienen porque ayudan a programar.
 
 **Qué test la cubre.** `tests/seguridad/esquema-oculto.test.ts` (CA-5 a CA-7).
@@ -157,6 +173,10 @@ La respuesta trajo los 4 pedidos de la mesa, con el total y los productos de los
 **Cómo se observa.**
 1. Desde la consola, mandar un `POST /graphql` con una consulta válida precedida por un comentario de 150 KB (`"# xxxx…\nquery { __typename }"`).
 2. Sin límite, el servidor la procesa. Con la corrección responde `413` con `extensions.code = "PAYLOAD_TOO_LARGE"` y el mensaje no repite el contenido.
+
+**Qué se observó.** El 22/12/2026, en `localhost` y con `NODE_ENV=production`, mandando la misma petición una vez a cada versión:
+- Sin la corrección: `200`: el servidor recibe y procesa los 150 KB.
+- Con la corrección: `413`, `PAYLOAD_TOO_LARGE`, "La peticion supera los 100 KB.".
 
 **Cómo se corrigió.** `/graphql` tiene su propio `express.json({ limit: '100kb' })` (`src/graphql/servidor.ts`), montado antes que el parser global, y un manejador que convierte el error del parser en un error con formato GraphQL.
 

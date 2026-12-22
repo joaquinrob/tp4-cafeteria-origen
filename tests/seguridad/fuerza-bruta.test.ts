@@ -54,6 +54,18 @@ describe('Seguridad · Fuerza bruta', () => {
     );
   });
 
+  test('CA-20: 12 logins simultáneos no esquivan el límite', async () => {
+    await crearUsuarioDePrueba('sec_simultaneo', 'Sec_Clave_2024!', 'barista');
+
+    const respuestas = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => login(request(app), 'sec_simultaneo', `mala-${i}`))
+    );
+
+    const codigos = respuestas.map((r) => r.body.errors?.[0]?.extensions?.code);
+    assert.equal(codigos.filter((c) => c === 'UNAUTHENTICATED').length, 5);
+    assert.equal(codigos.filter((c) => c === 'TOO_MANY_REQUESTS').length, 7);
+  });
+
   test('el login correcto sigue funcionando después de un bloqueo', async () => {
     const res = await login(request(app), 'sec_brute', 'Sec_Clave_2024!');
     const codigo = res.body.errors?.[0]?.extensions?.code;

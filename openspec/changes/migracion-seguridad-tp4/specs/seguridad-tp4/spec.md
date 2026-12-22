@@ -29,6 +29,14 @@
 - **Cuando** se consulta `GET /api/salud` y `GET /api/csrf-token`
 - **Entonces** ambas responden `200`
 
+#### Scenario: CA-13 sin productos, pedidos ni reportes por REST
+Con F2 a F5 ya migradas, estas rutas eran una segunda puerta sin control de
+rol: cualquiera podia listar los pedidos o cambiarles el estado (fallas 18 y 30).
+
+- **Dado** el servidor levantado
+- **Cuando** se llama a `GET /api/productos`, `GET /api/productos/1`, `POST /api/pedidos`, `GET /api/pedidos`, `GET /api/pedidos/1`, `PATCH /api/pedidos/1/estado` o `GET /api/reportes/facturacion`, con token CSRF
+- **Entonces** responde `404` y no se crea ni se modifica ningun pedido
+
 ### Requirement: Subida de imagenes como unica ruta REST del panel
 
 #### Scenario: CA-6 un admin sube una imagen
