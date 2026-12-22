@@ -142,6 +142,13 @@ describe('F7 · Mutation.crearResena', () => {
     expect(rows[0].texto).toBe(texto);
   });
 
+  test('CA-10: los espacios y saltos de linea se conservan', async () => {
+    const texto = '  Muy rico\n\nVuelvo  \n';
+    const res = await crear(texto, 5);
+    expect(res.errors).toBeUndefined();
+    expect(res.data?.crearResena.texto).toBe(texto);
+  });
+
   test('CA-9: el mensaje de error no repite la entrada', async () => {
     const res = await crear('<script>' + 'x'.repeat(500), 3);
     expect(codigoDeError(res)).toBe('BAD_USER_INPUT');

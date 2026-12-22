@@ -261,10 +261,10 @@ describe('F5 · Query.pedido', () => {
     expect(res.data?.pedido?.estado).toBe('EN_PREPARACION');
   });
 
-  test('CA-14: un pedido inexistente devuelve null sin errores', async () => {
+  test('CA-14: un pedido inexistente devuelve NOT_FOUND', async () => {
     const res = await consultar('99999');
 
-    expect(res.errors).toBeUndefined();
+    expect(codigoDeError(res)).toBe('NOT_FOUND');
     expect(res.data?.pedido).toBeNull();
   });
 

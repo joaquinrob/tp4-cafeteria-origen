@@ -5,11 +5,13 @@ import request from 'supertest';
 
 import app from '../../src/app';
 import config from '../../src/config';
+import * as db from '../../src/db';
+import * as pedidos from '../../src/services/pedidos.service';
 import type { Rol } from '../../src/tipos';
 import { crearUsuarioDePrueba, limpiarDatosDePrueba, login, prepararBase } from '../apoyo/rest';
 import { postGraphql } from '../apoyo/graphql';
 
-/** Spec: openspec/changes/migracion-seguridad-tp4 (CA-1 a CA-10). */
+/** Spec: openspec/changes/migracion-seguridad-tp4 (CA-1 a CA-10 y CA-13). */
 
 const CLAVE = 'Sec_Clave_2024!';
 /** PNG real de 1x1 pixel. */
@@ -86,6 +88,31 @@ describe('Rutas REST eliminadas', () => {
   test('CA-4: no existen las resenas por REST', async () => {
     expect((await request(app).get('/api/comentarios')).status).toBe(404);
     expect((await request(app).post('/api/comentarios').send({ texto: 'x' })).status).toBe(404);
+  });
+
+  test.each([
+    ['get', '/api/productos'],
+    ['get', '/api/productos/1'],
+    ['post', '/api/pedidos'],
+    ['get', '/api/pedidos'],
+    ['get', '/api/pedidos/1'],
+    ['patch', '/api/pedidos/1/estado'],
+    ['get', '/api/reportes/facturacion'],
+  ] as const)('CA-13: %s %s responde 404 y no toca los pedidos', async (metodo, ruta) => {
+    const creado = await pedidos.crear({ mesa: '4', cliente: '', items: [{ productoId: 19, cantidad: 1 }] });
+    if (!creado) throw new Error('no se creo el pedido');
+    const foto = async () => (await db.query('SELECT id, estado FROM pedidos ORDER BY id')).rows;
+    const antes = await foto();
+    const csrf = await request(app).get('/api/csrf-token');
+
+    const res = await request(app)
+      [metodo](ruta.replace('pedidos/1', `pedidos/${creado.id}`))
+      .set('Cookie', cookiesDe(csrf).join('; '))
+      .set('X-CSRF-Token', String(csrf.body.token))
+      .send({ mesa: '4', items: [{ productoId: 19, cantidad: 1 }], estado: 'listo' });
+
+    expect(res.status).toBe(404);
+    expect(await foto()).toEqual(antes);
   });
 
   test('CA-5: se conservan /api/salud y /api/csrf-token', async () => {

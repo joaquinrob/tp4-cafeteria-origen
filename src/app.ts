@@ -5,9 +5,6 @@ import helmet from 'helmet';
 import config from './config';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
 import { entregarTokenCsrf, verificarCsrf } from './middleware/csrf';
-import productosRoutes from './routes/productos.routes';
-import pedidosRoutes from './routes/pedidos.routes';
-import reportesRoutes from './routes/reportes.routes';
 import adminRoutes from './routes/admin.routes';
 import { middlewareGraphql } from './graphql/servidor';
 
@@ -34,7 +31,7 @@ app.use(
 );
 
 // --- API GraphQL ------------------------------------------------------------
-// Toda la API nueva vive en POST /graphql, con su propio parser de JSON
+// Toda la API vive en POST /graphql, con su propio parser de JSON
 // (100 KB, falla 32). La protección CSRF la hace Apollo (csrfPrevention).
 app.use('/graphql', ...middlewareGraphql());
 
@@ -51,20 +48,16 @@ app.use('/uploads', express.static(config.uploadsDir, { dotfiles: 'deny', index:
 app.use(express.static(path.join(__dirname, 'public')));
 
 // --- API REST ---------------------------------------------------------------
-// Quedan /api/salud (healthcheck de Docker), /api/csrf-token y
-// /api/admin/imagenes. Productos, pedidos y reportes se van cuando se migren
-// F2 a F5 a GraphQL.
+// Solo quedan /api/salud (healthcheck de Docker), /api/admin/imagenes y
+// /api/csrf-token, que entrega el token que exige la subida de imagenes.
 app.get('/api/salud', (req, res) => {
   res.json({ ok: true, servicio: 'cafeteria-origen', hora: new Date().toISOString() });
 });
 
 // Token anti-CSRF y verificacion en todo lo que cambia estado
 app.get('/api/csrf-token', entregarTokenCsrf);
-// El token se verifica en cada router (no en todo /api): asi una ruta que ya
-// no existe responde 404 y no 403.
-app.use('/api/productos', verificarCsrf, productosRoutes);
-app.use('/api/pedidos', verificarCsrf, pedidosRoutes);
-app.use('/api/reportes', verificarCsrf, reportesRoutes);
+// El token se verifica en el router (no en todo /api): asi una ruta que ya no
+// existe responde 404 y no 403.
 app.use('/api/admin', verificarCsrf, adminRoutes);
 
 app.use('/api', rutaNoEncontrada);

@@ -3,6 +3,7 @@ import type { ApolloServer } from '@apollo/server';
 
 import * as db from '../../src/db';
 import { inicializarBase } from '../../src/inicializar';
+import { estaBloqueado, registrarFallo } from '../../src/services/limite-login.service';
 import { sesiones } from '../../src/middleware/sesion';
 import type { Contexto } from '../../src/graphql/contexto';
 import { contextoDePrueba, crearServidorDePrueba, ejecutar } from '../apoyo/graphql';
@@ -61,6 +62,15 @@ describe('Entorno de test · resetear', () => {
 
     const { rows } = await db.query<{ rol: string }>("SELECT rol FROM usuarios WHERE username = 'cliente'");
     expect(rows[0].rol).toBe('cliente');
+  });
+
+  test('CA-8: resetear borra los intentos de login', async () => {
+    for (let i = 0; i < 5; i++) registrarFallo('10.9.0.1', 'cliente');
+    expect(estaBloqueado('10.9.0.1', 'cliente')).toBe(true);
+
+    await resetear();
+
+    expect(estaBloqueado('10.9.0.1', 'cliente')).toBe(false);
   });
 
   test('CA-3: resetear cierra las sesiones abiertas', async () => {
