@@ -13,6 +13,7 @@ contra las fallas propias de GraphQL (25 a 32).
 - **Seguridad en GraphQL:** [`SEGURIDAD-GRAPHQL.md`](SEGURIDAD-GRAPHQL.md).
 - **REST vs. GraphQL:** [`REST-VS-GRAPHQL.md`](REST-VS-GRAPHQL.md).
 - **Uso de agentes:** las reglas estan en [`AGENTS.md`](AGENTS.md) y la bitacora en [`USO-DE-IA.md`](USO-DE-IA.md).
+- **Sesiones exportadas:** [`docs/sesiones/`](docs/sesiones): especificacion, implementacion con TDD y seguridad.
 - **Correcciones del TP4:** [`INFORME.md`](INFORME.md).
 
 ---
@@ -110,6 +111,7 @@ recrear todo con `docker compose down -v && docker compose up -d --build`
 ├── docker-compose.yml          # app + base de datos, red propia (10.89.0.0/24)
 ├── Dockerfile
 ├── codegen.ts                  # genera los tipos desde el esquema
+├── docs/sesiones/              # sesiones exportadas del agente
 ├── docker/initdb/              # esquema SQL + usuario de minimos privilegios
 ├── openspec/changes/           # una spec por funcionalidad
 ├── src/
