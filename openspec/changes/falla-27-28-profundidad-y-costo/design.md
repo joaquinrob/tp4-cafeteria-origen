@@ -65,12 +65,13 @@ campos `__schema` y `__type` cuestan 0.
 | `Query.reportePorOrigen` | 20, estimado (una fila por origen) |
 | `Pedido.items` | 20, `MAX_ITEMS_PEDIDO` |
 
-- `limit` se toma del literal o de la variable; si no viene, del valor por defecto del
-  esquema. Si no es un entero entre 1 y 100 se cuenta como 100, y el resolver lo rechaza
+- `limit` se toma del literal o de la variable. Si la variable no viene, se usa el valor
+  por defecto que declara la operación (`$limit: Int = 100`), que también lo escribe el
+  cliente; y si tampoco hay, el del esquema. Si no es un entero entre 1 y 100 se cuenta como 100, y el resolver lo rechaza
   después con `BAD_USER_INPUT`.
 - Las listas sin `limit` están en `TAMANIO_DE_LISTAS`, una constante con clave
-  `'Tipo.campo'`. Una lista que no tiene ni `limit` ni entrada cuenta como `MAX_COSTO`
-  (rechaza siempre), y además un test unitario recorre el esquema y falla si hay alguna
+  `'Tipo.campo'`. Una lista que no tiene ni `limit` ni entrada cuenta como `MAX_COSTO + 1`
+  (rechaza siempre: con `MAX_COSTO` justo, una lista de escalares costaría 10.000 y pasaría), y además un test unitario recorre el esquema y falla si hay alguna
   (CA-13): así nadie agrega una lista sin pensar su tamaño.
 
 ### Ejemplos
