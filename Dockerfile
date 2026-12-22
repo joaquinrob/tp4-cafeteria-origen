@@ -9,29 +9,29 @@ LABEL org.opencontainers.image.title="Cafetería Origen" \
 
 WORKDIR /app
 
+# El proceso no corre como root: se usa el usuario node que trae la imagen.
+# Se cambia antes de instalar, así node_modules ya queda a su nombre y no hace
+# falta un `chown -R` de miles de archivos (tardaba varios minutos).
+RUN mkdir -p /app/uploads && chown node:node /app /app/uploads
+USER node
+
 # Dependencias primero (capa cacheable). Se instalan también las de desarrollo
 # porque `npm test` se ejecuta DENTRO del contenedor (npm test debe quedar en
 # verde tal como se pide en la consigna del parcial).
-COPY package.json package-lock.json tsconfig.json ./
+COPY --chown=node:node package.json package-lock.json tsconfig.json ./
 RUN npm ci --no-audit --no-fund
 
 # Código de la aplicación (TypeScript: lo ejecuta tsx, sin paso de compilación)
-COPY src ./src
-COPY scripts ./scripts
-COPY tests ./tests
+COPY --chown=node:node src ./src
+COPY --chown=node:node scripts ./scripts
+COPY --chown=node:node tests ./tests
 # Los tests usan estos archivos: codegen, niveles de Vitest y el esquema SQL
-COPY codegen.ts vitest.config.ts ./
-COPY docker ./docker
+COPY --chown=node:node codegen.ts vitest.config.ts ./
+COPY --chown=node:node docker ./docker
 
 # Archivos de infraestructura: el checklist de seguridad los revisa también
 # (configuración de Docker, mínimos privilegios en la base de datos).
-COPY docker-compose.yml Dockerfile ./
-
-# Carpeta de archivos subidos
-RUN mkdir -p /app/uploads && chown -R node:node /app
-
-# El proceso no corre como root: se usa el usuario node que trae la imagen
-USER node
+COPY --chown=node:node docker-compose.yml Dockerfile ./
 
 EXPOSE 3000
 
