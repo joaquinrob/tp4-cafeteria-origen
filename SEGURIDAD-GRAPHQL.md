@@ -6,10 +6,10 @@ Una reflexión por falla, con este formato: **qué es**, **cómo se observa**, *
 | --- | --- | --- | --- |
 | 25 | Introspección abierta en producción | García | `openspec/changes/fallas-25-26-31` |
 | 26 | Abuso de alias | García | `openspec/changes/fallas-25-26-31` y `f8-sesion` |
-| 27 | Consultas profundas | Bamberger | `openspec/changes/falla-27-28-profundidad-y-costo` |
-| 28 | Consultas costosas | Bamberger | `openspec/changes/falla-27-28-profundidad-y-costo` |
+| 27 | Consultas profundas | Bamberger y Robles | `openspec/changes/falla-27-28-profundidad-y-costo` |
+| 28 | Consultas costosas | Bamberger y Robles | `openspec/changes/falla-27-28-profundidad-y-costo` |
 | 29 | Batching sin límite | García | `openspec/changes/f1-endpoint-unico` |
-| 30 | Autorización por campo ausente | Bamberger | `openspec/changes/falla-30-autorizacion-por-campo` |
+| 30 | Autorización por campo ausente | Bamberger y Robles | `openspec/changes/falla-30-autorizacion-por-campo` |
 | 31 | Mensajes que filtran el esquema | García | `openspec/changes/fallas-25-26-31` |
 | 32 | Tamaño de petición sin límite | García | `openspec/changes/f1-endpoint-unico` |
 

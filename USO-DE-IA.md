@@ -12,6 +12,8 @@ Cada entrada cuenta qué se le pidió al agente, qué devolvió, qué estaba mal
 | 6 | Robles | Falla 28: el rechazo por costo respondia 500 | Sí (28) |
 | 7 | Robles | Falla 28: el valor por defecto de una variable esquivaba el costo | Sí (28) |
 | 8 | García | Revisión final: rutas REST abiertas y logins simultáneos | Sí (26) |
+| 9 | Bamberger | F4 y F5: un criterio que dependía de la API REST | No |
+| 10 | Bamberger | F10: un tope de Mesa.pedidos que chocaba con el costo de la falla 28 | Si (28) |
 
 ---
 
@@ -178,4 +180,36 @@ Al redactar esta entrada se probo el test rompiendo la pantalla a proposito. Con
 
 ---
 
-<!-- Entradas de Bamberger: al menos 2 por persona. -->
+## 9 · F4 y F5: un criterio que dependía de la API REST
+
+**Integrante:** Bamberger · **Spec:** `openspec/changes/f4-f5-pedidos`
+
+**Qué se le pidió.** La spec de F4 y F5 con OpenSpec, dándole la consigna y el código del proyecto.
+
+**Qué devolvió.** 21 criterios de aceptación. El CA-16 empezaba con "Dado un pedido creado por REST con `cliente: "Ana"`".
+
+**Qué estaba mal.** La consigna dice que hay que eliminar `routes/*.routes.ts` y que toda la funcionalidad pasa a `POST /graphql`. El test del CA-16 se habría roto cuando se borraran las rutas.
+
+**Cómo se detectó.** En la revisión del PR #6, antes de escribir los tests, comparando la spec con la sección "Punto de partida" de la consigna.
+
+**Cómo se corrigió.** Primero el commit `spec: corrige CA-16 y riesgos de f4-f5-pedidos`: el pedido de prueba es creado con el servicio y no con REST. Después, `spec: corrige tarea 3 y menciones a REST en f2-f3 y f4-f5`: la tarea 3 pasó a controlarse con tests que siguen funcionando sin REST.
+
+**Aprendizaje.** Al revisar una spec también hay que mirar de qué depende cada "Dado", no solo lo que verifica.
+
+---
+
+## 10 · F10: un tope de Mesa.pedidos que chocaba con el costo de la falla 28
+
+**Integrante:** Bamberger · **Spec:** `openspec/changes/f10-sin-n-mas-1` y `falla-27-28-profundidad-y-costo` · **Falla:** 28
+
+**Qué se le pidió.** En la misma sesión, las specs de F10 (sin N+1), de la falla 30 y de las fallas 27 y 28.
+
+**Qué devolvió.** En el primer borrador de F10, `Mesa.pedidos` traía como máximo 100 pedidos. Los CA-8 y CA-10 de F10 consultan esa lista desde cada uno de los pedidos de `Query.pedidos`.
+
+**Qué estaba mal.** La spec de la falla 28 rechazaba toda operación de más de 10.000 objetos. Con un tope de 100, la consulta del CA-8 cuesta 100 × (1+1+100) = 10.200, y la del CA-10 cuesta 14.200. Al implementar la falla 28, los tests de F10 se habrían puesto en rojo porque los dos specs se contradicen.
+
+**Cómo se detectó.** Al revisar el PR de la spec `falla-27-28-profundidad-y-costo`, recalculando el costo con esa fórmula.
+
+**Cómo se corrigió.** Antes del push: el tope de `Mesa.pedidos` bajó a 20, y la consulta del CA-8 pasa a costar 100 × (1+1+20) = 2.200.
+
+**Aprendizaje.** Cuando se especifica un límite, hay que recalcular las consultas reales y las de los tests.
