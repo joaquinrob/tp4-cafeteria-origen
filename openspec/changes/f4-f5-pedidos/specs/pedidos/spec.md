@@ -125,7 +125,8 @@ pedido nace en estado PENDIENTE. Si algo del pedido no es válido, no se guarda 
 #### Scenario: CA-14 pedido inexistente
 - **Dado** un id que no corresponde a ningún pedido
 - **Cuando** se consulta `pedido(id)`
-- **Entonces** recibe `pedido: null`, sin errores
+- **Entonces** recibe `NOT_FOUND`, con `pedido: null` (la tabla de errores de la
+  consigna lo pide para el pedido; `producto(id)` es la excepcion que devuelve `null`)
 
 #### Scenario: CA-15 id mal formado
 - **Dado** el id `"abc"`
@@ -187,4 +188,4 @@ pedido nace en estado PENDIENTE. Si algo del pedido no es válido, no se guarda 
 | Id de producto o de pedido mal formado | `BAD_USER_INPUT` |
 | Tipo equivocado, campo de más o campo faltante, enviado en variables | `BAD_USER_INPUT` (lo rechaza Apollo) |
 | Lo mismo, escrito en la consulta | `GRAPHQL_VALIDATION_FAILED` (lo rechaza Apollo) |
-| Pedido inexistente en `pedido(id)` | sin error: `pedido` es `null` |
+| Pedido inexistente en `pedido(id)` | `NOT_FOUND` |

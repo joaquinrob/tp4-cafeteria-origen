@@ -58,6 +58,22 @@
 - **Cuando** llega un `POST /graphql` de 90 KB (una consulta valida con un comentario largo)
 - **Entonces** no responde `413`
 
+### Requirement: Los errores de la consulta no repiten los valores (fallas 5-7)
+
+Los errores que arma `graphql` copian en el mensaje el valor recibido y estan en
+ingles. Los nombres de campos y tipos se conservan: solo admiten letras, numeros
+y guion bajo, asi que no pueden llevar HTML.
+
+#### Scenario: CA-11 una variable de tipo equivocado
+- **Dado** el servidor levantado
+- **Cuando** llega `crearPedido` con `mesaId: "<script>"` en las variables
+- **Entonces** recibe `BAD_USER_INPUT` con un mensaje en castellano que no contiene `<script>`
+
+#### Scenario: CA-12 un valor escrito en la consulta, un error de sintaxis o una operacion inexistente
+- **Dado** el servidor levantado
+- **Cuando** el texto `<script>` llega como literal de tipo equivocado, como error de sintaxis o en `operationName`
+- **Entonces** el mensaje esta en castellano y no contiene `<script>`
+
 ## Errores
 
 | Caso | HTTP | `extensions.code` |

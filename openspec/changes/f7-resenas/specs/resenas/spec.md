@@ -75,6 +75,11 @@ No existe un argumento `autor`: el cliente no puede firmar con otro nombre.
 - **Cuando** manda un texto de 501 caracteres que empieza con `<script>`
 - **Entonces** el mensaje de error no contiene `<script>`
 
+#### Scenario: CA-10 los espacios y saltos de linea tambien se conservan
+- **Dado** un usuario con sesion
+- **Cuando** publica un texto que empieza y termina con espacios o saltos de linea
+- **Entonces** se guarda y se devuelve sin recortar
+
 ## Errores
 
 | Caso | `extensions.code` |

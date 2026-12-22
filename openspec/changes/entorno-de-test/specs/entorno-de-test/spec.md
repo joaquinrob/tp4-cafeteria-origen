@@ -30,6 +30,11 @@ extend type Mutation {
 - **Cuando** se llama a `resetear`
 - **Entonces** no queda ninguna sesion guardada
 
+#### Scenario: CA-8 resetear borra los intentos de login
+- **Dado** una cuenta bloqueada por 5 logins fallidos
+- **Cuando** se llama a `resetear`
+- **Entonces** la cuenta puede iniciar sesion
+
 ### Requirement: Sembrar datos conocidos en test
 
 #### Scenario: CA-4 sembrar carga los datos de ejemplo
