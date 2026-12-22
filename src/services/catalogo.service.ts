@@ -26,6 +26,9 @@ type Id = number | string;
  * algo como  Colombia' OR '1'='1  se traia todo el catalogo.
  */
 
+/** Tope de productos por consulta (falla 28). El catalogo tiene 20. */
+export const MAX_PRODUCTOS = 100;
+
 /** Lista productos aplicando los filtros del menu. */
 export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoConPrecio[]> {
   const { tipo, variedad, q, precioMax } = filtros;
@@ -51,7 +54,8 @@ export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoCon
     params.push('%' + busqueda + '%');
     sql += ' AND (nombre ILIKE $' + params.length + ' OR descripcion ILIKE $' + params.length + ')';
   }
-  sql += ' ORDER BY tipo, variedad NULLS FIRST, id';
+  params.push(MAX_PRODUCTOS);
+  sql += ' ORDER BY tipo, variedad NULLS FIRST, id LIMIT $' + params.length;
 
   const { rows } = await db.query<Producto>(sql, params);
 

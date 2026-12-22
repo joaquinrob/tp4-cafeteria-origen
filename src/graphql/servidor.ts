@@ -8,7 +8,7 @@ import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/dis
 import { crearContexto, type Contexto } from './contexto';
 import { combinarResolvers, resolvers } from './resolvers';
 import { testResolvers } from './resolvers/test';
-import { formatearError, reglasDeValidacion } from './seguridad';
+import { formatearError, limiteDeCosto, reglasDeValidacion } from './seguridad';
 import { esEntornoDeTest } from '../services/datos-de-prueba.service';
 
 const typeDefs = fs.readFileSync(path.join(__dirname, 'schema.graphql'), 'utf8');
@@ -37,7 +37,9 @@ export function crearServidorApollo(): ApolloServer<Contexto> {
     // Falla 29: un arreglo de operaciones en un solo POST se rechaza con 400.
     allowBatchedHttpRequests: false,
     // F1: nunca se sirve el Sandbox ni otra pagina en /graphql.
-    plugins: [ApolloServerPluginLandingPageDisabled()],
+    // Falla 28: limiteDeCosto rechaza las operaciones demasiado costosas.
+    plugins: [ApolloServerPluginLandingPageDisabled(), limiteDeCosto],
+    // Fallas 26 y 27: limite de alias y de profundidad.
     validationRules: reglasDeValidacion,
   });
 }

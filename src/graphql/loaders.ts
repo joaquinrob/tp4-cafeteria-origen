@@ -18,7 +18,7 @@ export interface Loaders {
   itemsPorPedido: DataLoader<number, PedidoItem[]>;
   /** Producto por id, activo o no (F5), `null` si no existe. */
   productoPorId: DataLoader<number, Producto | null>;
-  /** Pedidos de cada mesa, con filtro de estado opcional (F10), `[]` si no hay. */
+  /** Pedidos de cada mesa, con filtro de estado opcional y paginados (F10), `[]` si no hay. */
   pedidosPorMesa: DataLoader<pedidos.ClavePedidosDeMesa, Pedido[], string>;
 }
 
@@ -48,7 +48,7 @@ export function crearLoaders(): Loaders {
         return resultado;
       },
       // La clave es un objeto: sin esto, dos pedidos de la misma mesa serian claves distintas.
-      { cacheKeyFn: ({ mesa, estado }) => `${mesa}|${estado ?? ''}` }
+      { cacheKeyFn: ({ mesa, estado, limit, offset }) => `${mesa}|${estado ?? ''}|${limit}|${offset}` }
     ),
   };
 }

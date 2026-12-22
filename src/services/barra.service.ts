@@ -22,7 +22,7 @@ export const TRANSICIONES: Readonly<Record<string, readonly string[]>> = {
   cancelado: [],
 };
 
-/** Tope fijo de filas hasta que entre la paginacion de la falla 28. */
+/** Tope de filas por pagina. El resolver ya lo valida; aca se asegura igual. */
 const MAX_PEDIDOS = 100;
 
 export function esTransicionValida(desde: string, hasta: string): boolean {
@@ -33,6 +33,8 @@ export function esTransicionValida(desde: string, hasta: string): boolean {
 export interface FiltroPedidos {
   mesa?: string | null;
   estado?: string | null;
+  limit?: number;
+  offset?: number;
 }
 
 /**
@@ -45,8 +47,8 @@ export async function listarPedidos(filtro: FiltroPedidos = {}): Promise<Pedido[
       WHERE ($1::text IS NULL OR mesa = $1)
         AND ($2::text IS NULL OR estado = $2)
       ORDER BY id ASC
-      LIMIT $3`,
-    [filtro.mesa || null, filtro.estado || null, MAX_PEDIDOS]
+      LIMIT $3 OFFSET $4`,
+    [filtro.mesa || null, filtro.estado || null, Math.min(filtro.limit ?? MAX_PEDIDOS, MAX_PEDIDOS), filtro.offset ?? 0]
   );
   return rows;
 }

@@ -182,34 +182,39 @@ export async function itemsDePedidos(ids: readonly number[]): Promise<PedidoItem
   return rows;
 }
 
-/** Mesa y estado (null = todos) de los que se piden los pedidos (F10). */
+/** Mesa, estado (null = todos) y pagina de los pedidos que se piden (F10 y falla 28). */
 export interface ClavePedidosDeMesa {
   mesa: number;
   estado: string | null;
+  limit: number;
+  offset: number;
 }
 
 /** Fila de `pedidos` con la posicion (desde 1) de la clave a la que responde. */
 export type FilaPedidoDeMesa = Pedido & { orden: number };
 
-/** Tope de pedidos por mesa en Mesa.pedidos. */
-export const MAX_PEDIDOS_POR_MESA = 20;
-
 /**
  * Pedidos de varias mesas en UNA consulta (DataLoader), del mas nuevo al mas
- * viejo. El tope se aplica a cada mesa y no al total. Las claves viajan como
+ * viejo. La pagina se aplica a cada mesa y no al total. Las claves viajan como
  * arreglos paralelos, siempre como parametros.
  */
 export async function pedidosDeMesas(claves: readonly ClavePedidosDeMesa[]): Promise<FilaPedidoDeMesa[]> {
   const { rows } = await db.query<FilaPedidoDeMesa>(
     `SELECT *
-       FROM (SELECT p.*, k.orden::int AS orden,
+       FROM (SELECT p.*, k.orden::int AS orden, k.desde, k.cantidad,
                     ROW_NUMBER() OVER (PARTITION BY k.orden ORDER BY p.id DESC) AS n
-               FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS k(mesa, estado, orden)
+               FROM unnest($1::text[], $2::text[], $3::int[], $4::int[])
+                    WITH ORDINALITY AS k(mesa, estado, cantidad, desde, orden)
                JOIN pedidos p ON p.mesa = k.mesa
                              AND (k.estado IS NULL OR p.estado = k.estado)) t
-      WHERE n <= $3
+      WHERE n > desde AND n <= desde + cantidad
       ORDER BY orden, id DESC`,
-    [claves.map((c) => String(c.mesa)), claves.map((c) => c.estado), MAX_PEDIDOS_POR_MESA]
+    [
+      claves.map((c) => String(c.mesa)),
+      claves.map((c) => c.estado),
+      claves.map((c) => c.limit),
+      claves.map((c) => c.offset),
+    ]
   );
   return rows;
 }

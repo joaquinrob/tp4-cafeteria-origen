@@ -1,6 +1,7 @@
 import type { Resolvers } from '../generated/tipos';
 import { requiereRol, ROLES_PERSONAL } from '../autorizacion';
 import type { MesaModelo } from '../modelos';
+import { esquemaPagina, validar } from '../validacion';
 
 /**
  * Resolvers de Mesa y Pedido.mesa / Mesa.pedidos (F4, F10, falla 30).
@@ -19,6 +20,8 @@ function mesaDelPedido(mesa: string | null): MesaModelo | null {
   return { id: numero, numero };
 }
 
+const esquemaListado = esquemaPagina(20);
+
 export const mesaResolvers: Resolvers = {
   Pedido: {
     mesa: (fila) => mesaDelPedido(fila.mesa),
@@ -29,7 +32,8 @@ export const mesaResolvers: Resolvers = {
       // Falla 30: pedido(id) y crearPedido son publicos y llegan hasta aca. Va
       // antes del load: si no, la consulta SQL se hace igual.
       requiereRol(ctx, ...ROLES_PERSONAL);
-      return ctx.loaders.pedidosPorMesa.load({ mesa: mesa.numero, estado: args.estado ?? null });
+      const { limit, offset } = validar(esquemaListado, { limit: args.limit, offset: args.offset });
+      return ctx.loaders.pedidosPorMesa.load({ mesa: mesa.numero, estado: args.estado ?? null, limit, offset });
     },
   },
 };
