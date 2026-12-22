@@ -3,7 +3,7 @@
 #
 # Aplicación cliente-servidor distribuida en dos servicios:
 #   - db  : PostgreSQL 16 (datos del catálogo, pedidos, reseñas, usuarios)
-#   - app : Node.js + TypeScript + Express (API REST + sitio web)
+#   - app : Node.js + TypeScript + Express (API GraphQL + sitio web)
 #
 # Ambos servicios viven en una red propia (red_origen). Dentro de esa red se
 # comunican por nombre: el contenedor `app` alcanza a la base como `db:5432`.
